@@ -1,0 +1,2658 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>D20 Task App</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css">
+    <style>
+        :root {
+            --bg-navy: #1a202c;
+            --bg-navy-light: #2d3748;
+            --gold: #f6e05e;
+            --gold-dark: #d69e2e;
+            --text-light: #f7fafc;
+            --text-medium: #a0aec0;
+            --border-color: #4a5568;
+        }
+        body {
+            background-color: var(--bg-navy);
+            color: var(--text-light);
+            font-family: 'Inter', sans-serif;
+            overscroll-behavior-y: contain;
+        }
+        .tab-bar {
+            background-color: var(--bg-navy-light);
+            border-top: 1px solid var(--border-color);
+        }
+        .tab-item.active {
+            color: var(--gold);
+        }
+        .screen {
+            display: none;
+        }
+        .screen.active {
+            display: block;
+        }
+        .gold-pill {
+            background-color: var(--gold);
+            color: var(--bg-navy);
+            font-weight: bold;
+        }
+        .card {
+            background-color: var(--bg-navy-light);
+            border: 1px solid var(--border-color);
+            border-radius: 1rem;
+        }
+        .btn-primary {
+            background-color: var(--gold);
+            color: var(--bg-navy);
+            font-weight: bold;
+            border-radius: 0.75rem;
+            transition: background-color 0.2s;
+        }
+        .btn-primary:hover {
+            background-color: var(--gold-dark);
+        }
+        .btn-secondary {
+            background-color: var(--bg-navy-light);
+            color: var(--text-light);
+            border: 1px solid var(--border-color);
+            border-radius: 0.75rem;
+            transition: background-color 0.2s;
+        }
+        .btn-secondary:hover {
+            background-color: #4a5568;
+        }
+        .chip {
+            background-color: var(--bg-navy-light);
+            border: 1px solid var(--border-color);
+            color: var(--text-medium);
+            border-radius: 9999px;
+            padding: 0.25rem 0.75rem;
+            cursor: pointer;
+        }
+        .chip.active {
+            background-color: var(--gold);
+            color: var(--bg-navy);
+            border-color: var(--gold);
+        }
+        #d20-result {
+            font-size: 5rem;
+            font-weight: bold;
+            color: var(--gold);
+            text-shadow: 0 0 10px var(--gold);
+        }
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-color: rgba(0,0,0,0.7);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 50;
+        }
+        .modal-content {
+            width: calc(100% - 2rem);
+            max-width: 400px;
+        }
+        /* D20 Animation */
+        .d20-rolling {
+            animation: roll 0.7s ease-out;
+        }
+        @keyframes roll {
+            0% { transform: rotate(0deg) scale(1); }
+            20% { transform: rotate(180deg) scale(1.2); }
+            40% { transform: rotate(360deg) scale(0.9); }
+            60% { transform: rotate(540deg) scale(1.1); }
+            80% { transform: rotate(720deg) scale(0.95); }
+            100% { transform: rotate(720deg) scale(1); }
+        }
+        /* Hide scrollbar */
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+        /* Custom utility classes */
+        .text-gold { color: var(--gold); }
+        .bg-gold    { background-color: var(--gold); }
+
+        /* Collapsible Details */
+        details > summary {
+            list-style: none;
+            cursor: pointer;
+        }
+        details > summary::-webkit-details-marker {
+            display: none;
+        }
+        details summary .summary-arrow {
+            transition: transform 0.2s;
+        }
+        details[open] summary .summary-arrow {
+            transform: rotate(90deg);
+        }
+        .form-checkbox {
+            @apply h-5 w-5 bg-gray-700 border-gray-500 text-gold focus:ring-gold rounded;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+    <!-- Main Content -->
+    <main class="flex-grow pb-24 px-4 pt-6">
+        <!-- Home Screen -->
+        <div id="screen-home" class="screen active">
+            <header class="flex justify-between items-center mb-6">
+                <h1 class="text-2xl font-bold text-white">D20 Life</h1>
+                <div class="flex items-center space-x-4">
+                    <span id="home-level" class="text-lg font-semibold text-gray-300">Lv. 1</span>
+                    <div id="home-points" class="gold-pill px-4 py-1 rounded-full text-sm">0 XP</div>
+                </div>
+            </header>
+            
+            <div class="card p-6 text-center mb-6">
+                <h2 class="text-xl font-semibold mb-4 text-gray-200">Ready to Roll</h2>
+                <div id="d20-container" class="my-4">
+                    <div id="d20-result">?</div>
+                </div>
+                <div id="main-roll-container" class="flex space-x-2">
+                    <button id="roll-button" class="btn-primary w-full py-4 text-lg">
+                        <i class="fas fa-dice-d20 mr-2"></i> Roll
+                    </button>
+                    <div class="relative">
+                        <button id="roll-all-button" class="btn-secondary py-4 px-5 text-lg" title="Roll All Active">
+                            <i class="fas fa-dice"></i>
+                        </button>
+                        <div id="group-roll-dropdown" class="hidden absolute right-0 mt-2 w-48 bg-gray-700 rounded-md shadow-lg z-20">
+                            <!-- Dropdown items will be injected here -->
+                        </div>
+                    </div>
+                </div>
+                <div id="workout-roll-container" class="hidden grid grid-cols-3 gap-2">
+                    <!-- Workout buttons will be dynamically added here -->
+                </div>
+                <div class="mt-4">
+                    <p class="text-sm text-gray-400 mb-2">Scope</p>
+                    <div id="home-scope-chips" class="flex justify-center space-x-2">
+                        <!-- Chips will be dynamically added here -->
+                    </div>
+                </div>
+            </div>
+
+            <div id="active-items-container" class="space-y-4 mb-6">
+                <!-- Active tasks/quests/commitments will be rendered here -->
+            </div>
+            
+            <div id="unclaimed-rewards-container" class="space-y-4 mb-6">
+                <!-- Unclaimed rewards will be rendered here -->
+            </div>
+
+            <h3 class="text-lg font-bold mb-3 text-gray-300">Today's Progress</h3>
+            <div class="grid grid-cols-2 gap-4">
+                <div class="card p-4">
+                    <p class="text-gray-400 text-sm">Tasks Completed</p>
+                    <p id="today-tasks-completed" class="text-2xl font-bold text-white">0</p>
+                </div>
+                <div class="card p-4">
+                    <p class="text-gray-400 text-sm">Current Streak</p>
+                    <p id="current-streak" class="text-2xl font-bold text-white">0 days</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Lists Screen -->
+        <div id="screen-lists" class="screen">
+            <header class="flex justify-between items-center mb-4">
+                <h1 class="text-2xl font-bold text-white">Lists</h1>
+                <button id="add-list-btn" class="btn-secondary px-3 py-2 text-sm"><i class="fas fa-plus"></i></button>
+            </header>
+            <div id="list-tabs" class="flex space-x-1 mb-4 border-b border-gray-700 overflow-x-auto no-scrollbar">
+                 <!-- List tabs will be dynamically added here -->
+            </div>
+            <div id="lists-content" class="space-y-4">
+                <!-- List content will be dynamically rendered here -->
+            </div>
+        </div>
+
+        <!-- Stats Screen -->
+        <div id="screen-stats" class="screen">
+            <header class="flex justify-between items-center mb-6">
+                <h1 class="text-2xl font-bold text-white">Stats</h1>
+            </header>
+            <div class="grid grid-cols-2 gap-4 mb-6">
+                <div class="card p-4">
+                    <p class="text-gray-400 text-sm">Total Points</p>
+                    <p id="stats-total-points" class="text-2xl font-bold text-white">0</p>
+                </div>
+                 <div class="card p-4">
+                    <p class="text-gray-400 text-sm">Current Streak</p>
+                    <p id="stats-current-streak" class="text-2xl font-bold text-white">0 days</p>
+                </div>
+                 <div class="card p-4">
+                    <p class="text-gray-400 text-sm">Today's Tasks</p>
+                    <p id="stats-today-tasks" class="text-2xl font-bold text-white">0</p>
+                </div>
+                 <div class="card p-4">
+                    <p class="text-gray-400 text-sm">Level</p>
+                    <p id="stats-level" class="text-2xl font-bold text-white">1</p>
+                </div>
+            </div>
+            <div class="card p-4 mb-6">
+                <p class="text-gray-400 text-sm">XP to Next Level</p>
+                <div class="w-full bg-gray-700 rounded-full h-4 mt-1">
+                    <div id="stats-xp-bar" class="bg-gold h-4 rounded-full" style="width: 0%"></div>
+                </div>
+                <p id="stats-xp-text" class="text-center text-sm mt-1 text-gray-300">0 / 100 XP</p>
+            </div>
+              <h3 class="text-lg font-bold mb-3 mt-6 text-gray-300">Lifetime Milestones</h3>
+            <div id="lifetime-milestones-grid" class="grid grid-cols-2 gap-4 mb-6">
+                 <!-- Milestones will be dynamically added here -->
+            </div>
+            <h3 class="text-lg font-bold mb-3 text-gray-300">Recent Activity</h3>
+            <div id="recent-activity-feed" class="card p-4 space-y-3 max-h-60 overflow-y-auto no-scrollbar">
+                <!-- Activity items will be dynamically added here -->
+            </div>
+        </div>
+
+        <!-- Rewards Screen -->
+        <div id="screen-rewards" class="screen">
+            <header class="flex justify-between items-center mb-6">
+                <h1 class="text-2xl font-bold text-white">Rewards</h1>
+            </header>
+            <div id="rewards-list" class="space-y-4">
+                <!-- Reward progress bars will be dynamically added here -->
+            </div>
+        </div>
+
+        <!-- Profile Screen -->
+        <div id="screen-profile" class="screen">
+              <header class="flex justify-between items-center mb-6">
+                <h1 class="text-2xl font-bold text-white">Profile</h1>
+            </header>
+
+            <div class="card p-4 mb-6 flex items-center space-x-4">
+                <div class="w-16 h-16 bg-gold rounded-full flex items-center justify-center">
+                    <i class="fas fa-user text-3xl text-navy-dark"></i>
+                </div>
+                <div>
+                    <p id="profile-name" class="text-xl font-bold text-white">Adventurer</p>
+                    <p id="profile-level" class="text-gray-300">Level 1</p>
+                </div>
+            </div>
+
+            <h3 class="text-lg font-bold mb-3 text-gray-300">List Visibility</h3>
+            <div id="list-visibility-toggles" class="card p-4 space-y-3">
+                 <!-- List visibility toggles will be dynamically added here -->
+            </div>
+
+            <h3 class="text-lg font-bold mb-3 mt-6 text-gray-300">Settings</h3>
+            <div class="card p-4 space-y-3">
+                <div class="flex justify-between items-center">
+                    <span>Sound Effects</span>
+                    <button id="setting-sound" class="text-2xl"><i class="fas fa-volume-up"></i></button>
+                </div>
+                <div class="flex justify-between items-center">
+                    <span>Auto-Skip Weekends</span>
+                    <button id="setting-skip-weekends" class="text-2xl"><i class="far fa-square"></i></button>
+                </div>
+                <div class="flex justify-between items-center">
+                    <span>Override Time Windows</span>
+                    <button id="setting-time-override" class="text-2xl"><i class="far fa-square"></i></button>
+                </div>
+                 <div class="flex justify-between items-center">
+                    <span>User ID</span>
+                    <div class="flex items-center">
+                        <span id="user-id-display" class="text-xs text-gray-400 mr-2"></span>
+                        <button id="copy-user-id" class="text-gray-400 hover:text-white"><i class="far fa-copy"></i></button>
+                    </div>
+                </div>
+                 <div class="flex justify-between items-center">
+                    <span>Enable Rerolls</span>
+                    <button id="setting-enable-rerolls" class="text-2xl"><i class="far fa-check-square text-gold"></i></button>
+                </div>
+                 <div class="flex justify-between items-center">
+                    <span>Parameter Roll Mode</span>
+                    <button id="setting-param-roll" class="text-sm px-3 py-1 rounded-lg border border-gray-600">Independent</button>
+                </div>
+            </div>
+        </div>
+
+    </main>
+    
+    <!-- Toast Notification -->
+    <div id="toast" class="fixed bottom-24 right-4 bg-green-500 text-white py-2 px-5 rounded-lg shadow-lg opacity-0 translate-y-4 transition-all duration-300">
+        <p id="toast-message"></p>
+    </div>
+
+    <!-- Modal Shell -->
+    <div id="modal" class="modal-overlay hidden">
+        <div id="modal-content" class="modal-content card p-6">
+            <!-- Modal content goes here -->
+        </div>
+    </div>
+
+    <!-- Bottom Tab Bar -->
+    <nav class="tab-bar fixed bottom-0 left-0 right-0 h-20 flex justify-around items-center z-10">
+        <button data-screen="home" class="tab-item active flex flex-col items-center justify-center w-full h-full">
+            <i class="fas fa-dice-d20 text-2xl"></i>
+            <span class="text-xs mt-1">Home</span>
+        </button>
+        <button data-screen="lists" class="tab-item flex flex-col items-center justify-center w-full h-full">
+            <i class="fas fa-list-ul text-2xl"></i>
+            <span class="text-xs mt-1">Lists</span>
+        </button>
+        <button data-screen="stats" class="tab-item flex flex-col items-center justify-center w-full h-full">
+            <i class="fas fa-chart-bar text-2xl"></i>
+            <span class="text-xs mt-1">Stats</span>
+        </button>
+        <button data-screen="rewards" class="tab-item flex flex-col items-center justify-center w-full h-full">
+            <i class="fas fa-gift text-2xl"></i>
+            <span class="text-xs mt-1">Rewards</span>
+        </button>
+        <button data-screen="profile" class="tab-item flex flex-col items-center justify-center w-full h-full">
+            <i class="fas fa-user-circle text-2xl"></i>
+            <span class="text-xs mt-1">Profile</span>
+        </button>
+    </nav>
+    
+<script type="module">
+    // Firebase Imports
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, onAuthStateChanged, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, doc, onSnapshot, setDoc, updateDoc, deleteField } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+    
+    // --- App State & Config ---
+    const appId = typeof __app_id !== 'undefined' ? __app_id : 'd20-task-app-dev';
+    const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : { apiKey: "YOUR_API_KEY", authDomain: "...", projectId: "..." };
+    
+    let app, auth, db;
+    let userId = null;
+    let userData = null;
+    let userDataUnsubscribe = null;
+    let debouncedUpdate;
+    let currentActiveListTab = 'personal';
+    let isRolling = false;
+
+    const DIFFICULTY_POINTS = { low: 1, medium: 2, high: 3, impossible: 5 };
+    const BASE_LIST_CONFIG = {
+        personal: { name: "Personal", icon: "fa-heart" },
+        work: { name: "Work", icon: "fa-briefcase" },
+        workout: { name: "Workout", icon: "fa-dumbbell" },
+        hobbies: { name: "Hobbies", icon: "fa-paint-brush" },
+        projects: { name: "Projects", icon: "fa-project-diagram" },
+    };
+
+    const ECONOMY = { sessionMinutesPerPoint: 15, commitmentCompletePoints: 20 };
+
+    const buildEvenRollMapFromItems = (items) => {
+      const map = new Array(20).fill(null);
+      if (!Array.isArray(items) || items.length === 0) return map;
+      const ids = items.map(it => it.id);
+      for (let i = 0; i < 20; i++) {
+        const idx = Math.floor(i * ids.length / 20);
+        map[i] = ids[Math.min(ids.length - 1, idx)];
+      }
+      return map;
+    };
+
+    function pickItemByRoll(listKey, items, roll, laneKey = null) {
+      const list = getListData(listKey);
+      const map = laneKey ? list?.rollMap?.lanes?.[laneKey] : list?.rollMap?.default;
+      if (Array.isArray(map) && map.length === 20) {
+        const id = map[roll - 1];
+        const found = items.find(it => it.id === id);
+        if (found) return found;
+      }
+      // Fallback to even distribution
+      const idx = Math.min(items.length - 1, Math.floor((roll - 1) * items.length / 20));
+      return items[idx];
+    }
+
+    function rollParamValue(rc, sharedRoll = null) {
+      const r = sharedRoll ?? (Math.floor(Math.random() * 20) + 1);
+      return Math.round(rc.min + (r - 1) * (rc.max - rc.min) / 19);
+    }
+    
+    const uuid = () => (crypto?.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(16).slice(2)}`);
+
+    // --- DOM Elements ---
+    const screens = document.querySelectorAll('.screen');
+    const tabItems = document.querySelectorAll('.tab-item');
+    const rollButton = document.getElementById('roll-button');
+    const d20Result = document.getElementById('d20-result');
+    const d20Container = document.getElementById('d20-container');
+    const toast = document.getElementById('toast');
+    const toastMessage = document.getElementById('toast-message');
+    const modal = document.getElementById('modal');
+    let modalContent = document.getElementById('modal-content');
+
+
+    // --- Core App Logic ---
+    function init() {
+        const useOffline = !firebaseConfig || firebaseConfig.apiKey === "YOUR_API_KEY";
+        
+        if (useOffline) {
+            console.warn("Using offline fallback data. No connection to Firebase.");
+            userData = { schemaVersion: 7, gamification:{level:1,xp:0,nextLevelAt:100}, preferences:{soundFx:true,autoSkipWeekends:false,timeWindowOverride:true, paramRollMode: 'independent', enableRerolls: true}, lists:{ personal:{window:{days:[0,1,2,3,4,5,6]},points:0,rewardThreshold:20,tasks:[{id:"1",text:"Vacuum",difficulty:"medium"}], groups: ["Home"], features:{hasMultiRoll:false, hasSupplementalRolls:false, hasSubtasks:false, hasSessionLogging:false}}, work:{window:{days:[1,2,3,4,5]},points:0,rewardThreshold:30,tasks:[], groups: ["Work"], features:{hasMultiRoll:false, hasSupplementalRolls:false, hasSubtasks:false, hasSessionLogging:false}}, workout:{window:{days:[0,1,2,3,4,5,6]},points:0,rewardThreshold:15,labels:{cardio:"Cardio",kettlebell:"Kettlebell",bodyweight:"Bodyweight"}, sub:{cardio:[{id:"c1",text:"20 min bike",difficulty:"low"}],kettlebell:[],bodyweight:[]}, rollConfigs:{cardio: [{id:uuid(), name:"Time", min:20, max:60}]}, groups: ["Health"], features:{hasMultiRoll:true, hasSupplementalRolls:true, hasSubtasks:false, hasSessionLogging:false}}, hobbies:{window:{days:[0,1,2,3,4,5,6]},points:0,rewardThreshold:10,tasks:[{id:"h1",text:"Practice guitar",difficulty:"medium"}], groups: ["Personal"], rollConfigs:{default:[{id:uuid(), name:"Sessions", min:1, max:5}]}, features:{hasMultiRoll:false, hasSupplementalRolls:true, hasSubtasks:false, hasSessionLogging:true}}, projects:{window:{days:[1,2,3,4,5]},points:0,rewardThreshold:50,items:[],rollConfigs:{default:[{id:uuid(), name:"Deadline", min:3,max:14}]}, groups: ["Work"], features:{hasMultiRoll:false, hasSupplementalRolls:true, hasSubtasks:true, hasSessionLogging:true}}, custom:{} }, listSettings:{personal:{visible:true},work:{visible:true},workout:{visible:true},hobbies:{visible:true},projects:{visible:true}}, commitments:[], active:[], unclaimedRewards:[], log:[] };
+            setupEventListeners();
+            renderAll();
+            return;
+        }
+
+        app = initializeApp(firebaseConfig);
+        db = getFirestore(app);
+        auth = getAuth(app);
+        
+        setupEventListeners();
+        authenticateUser();
+    }
+
+    function authenticateUser() {
+        onAuthStateChanged(auth, async (user) => {
+            if (user) {
+                userId = user.uid;
+                document.getElementById('user-id-display').textContent = userId.substring(0,8) + '...';
+                if (userDataUnsubscribe) userDataUnsubscribe();
+                const userDocRef = doc(db, `artifacts/${appId}/users/${userId}/user_data`, 'd20app_data');
+                userDataUnsubscribe = onSnapshot(userDocRef, (docSnap) => {
+                    if (docSnap.exists()) {
+                        userData = docSnap.data();
+                        if(runMigrations()) { return; } // Wait for next snapshot if migration runs
+                        console.log("User data loaded:", userData);
+                        renderAll();
+                    } else {
+                        console.log("No user data found, creating new document.");
+                        createNewUserData(userDocRef);
+                    }
+                });
+            } else {
+                 if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                    signInWithCustomToken(auth, __initial_auth_token).catch(err => signInAnonymously(auth));
+                } else {
+                    signInAnonymously(auth);
+                }
+            }
+        });
+    }
+
+    function runMigrations() {
+        if (!userData || (userData.schemaVersion && userData.schemaVersion >= 8)) return false;
+
+        let updates = {};
+        let needsUpdate = false;
+        
+        if (!userData.schemaVersion || userData.schemaVersion < 8) {
+            console.log("Migrating to Schema v8: Universal List Features");
+            const allListKeys = [...Object.keys(userData.lists), ...Object.keys(userData.lists.custom || {})];
+            
+            allListKeys.forEach(key => {
+                if (key === 'custom') return;
+                const listData = getListData(key);
+                if (listData && listData.type) { // Old schema detected by `type` field
+                    const listPath = getListPath(key);
+                    const type = listData.type;
+                    
+                    updates[`${listPath}.features`] = {
+                        advanced: type !== 'standard',
+                        hasMultiRoll: type === 'workout',
+                        hasSupplementalRolls: ['workout', 'project', 'hobby'].includes(type),
+                        hasSubtasks: type === 'project',
+                        hasSessionLogging: ['project', 'hobby'].includes(type)
+                    };
+                    
+                    // Migrate specific configs
+                    if(listData.deadlineDays) {
+                        updates[`${listPath}.rollConfigs`] = { default: [{id:uuid(), name: "Deadline", min: listData.deadlineDays.min, max: listData.deadlineDays.max}] };
+                        updates[`${listPath}.deadlineDays`] = deleteField();
+                    }
+                     if(listData.rollConfigs?.sessions) {
+                        updates[`${listPath}.rollConfigs`] = { default: [{id:uuid(), name: "Sessions", min: listData.rollConfigs.sessions.min, max: listData.rollConfigs.sessions.max}] };
+                    }
+
+
+                    updates[`${listPath}.type`] = deleteField();
+                    needsUpdate = true;
+                }
+            });
+        }
+        
+        if (needsUpdate) {
+            updates['schemaVersion'] = 8;
+            console.log("Running schema migration to v8...", updates);
+            updateUserData(updates);
+            return true;
+        }
+        return false;
+    }
+
+
+    async function createNewUserData(docRef) {
+        const now = new Date();
+        const defaultData = {
+            schemaVersion: 8,
+            gamification: { level: 1, xp: 0, nextLevelAt: 100 },
+            preferences: { notifications: false, soundFx: true, autoSkipWeekends: false, timeWindowOverride: false, paramRollMode: 'independent', enableRerolls: true },
+            lists: {
+                personal: { 
+                    window: { days: [1, 2, 3, 4, 5, 6, 0], start: "06:00", end: "22:00" }, 
+                    points: 0, rewardThreshold: 20, 
+                    tasks: [ { id: uuid(), text: "Vacuum the house", difficulty: "medium" }, { id: uuid(), text: "Meal prep for the week", difficulty: "high" } ], 
+                    rewards: [ { id: uuid(), text: "Watch a movie" }, { id: uuid(), text: "Order takeout" } ],
+                    groups: ["Home"],
+                    features: { advanced: false, hasMultiRoll: false, hasSupplementalRolls: false, hasSubtasks: false, hasSessionLogging: false }
+                },
+                work: { 
+                    window: { days: [1, 2, 3, 4, 5], start: "09:00", end: "17:00" }, 
+                    points: 0, rewardThreshold: 30, 
+                    tasks: [ { id: uuid(), text: "Clear email inbox to zero", difficulty: "medium" } ], 
+                    rewards: [ { id: uuid(), text: "Take a 30-minute coffee break" } ],
+                    groups: ["Work"],
+                    features: { advanced: false, hasMultiRoll: false, hasSupplementalRolls: false, hasSubtasks: false, hasSessionLogging: false }
+                },
+                workout: { 
+                    window: { days: [1, 2, 3, 4, 5, 6, 0], start: "06:00", end: "22:00" }, 
+                    points: 0, rewardThreshold: 15, 
+                    labels: { cardio: "Cardio", kettlebell: "Kettlebell", bodyweight: "Bodyweight" }, 
+                    sub: { 
+                        cardio: [ { id: uuid(), text: "20 min stationary bike", difficulty: "low" } ], 
+                        kettlebell: [ { id: uuid(), text: "Kettlebell Swings", difficulty: "medium" } ], 
+                        bodyweight: [ { id: uuid(), text: "Push-ups", difficulty: "medium" } ] 
+                    }, 
+                    rewards: [ { id: uuid(), text: "Buy new workout gear" } ],
+                    rollConfigs: {
+                        cardio: [{ id: uuid(), name: "Time", min: 20, max: 60 }],
+                        kettlebell: [{ id: uuid(), name: "Sets", min: 3, max: 5 }, { id: uuid(), name: "Reps", min: 8, max: 15 }],
+                        bodyweight: [{ id: uuid(), name: "Sets", min: 3, max: 5 }, { id: uuid(), name: "Reps", min: 10, max: 20 }]
+                    },
+                    groups: ["Health"],
+                    features: { advanced: true, hasMultiRoll: true, hasSupplementalRolls: true, hasSubtasks: false, hasSessionLogging: false }
+                },
+                hobbies: { 
+                    window: { days: [1, 2, 3, 4, 5, 6, 0], start: "06:00", end: "22:00" }, 
+                    points: 0, rewardThreshold: 10, 
+                    items: [ { id: uuid(), text: "Practice guitar", difficulty: "medium" } ],
+                    sessionTargetRange: {min: 2, max: 5},
+                    rewards: [ { id: uuid(), text: "Buy new art supplies" } ],
+                    groups: ["Personal Growth"],
+                    features: { advanced: true, hasMultiRoll: false, hasSupplementalRolls: false, hasSubtasks: false, hasSessionLogging: true, sessionsRequired: true }
+                },
+                projects: { 
+                    window: { days: [1, 2, 3, 4, 5], start: "09:00", end: "21:00" }, 
+                    points: 0, rewardThreshold: 50,
+                    features: { advanced: true, hasMultiRoll: false, hasSupplementalRolls: false, hasSubtasks: true, hasSessionLogging: true, sessionsRequired: false, hasDeadline: true },
+                    deadlineRange: {min:3, max:14},
+                    items: [
+                        { id: uuid(), text: "Build a bookshelf", priority: "medium", subtasks: [ {id: uuid(), text: "Buy wood", done: false}, {id: uuid(), text: "Assemble", done: false} ] },
+                    ],
+                    rewards: [ { id: uuid(), text: "Order fancy materials" } ],
+                    groups: ["Work"],
+                },
+                custom: {}
+            },
+            commitments: [],
+            active: [],
+            unclaimedRewards: [],
+            log: [],
+            listSettings: { personal: { visible: true }, work: { visible: true }, workout: { visible: true }, hobbies: { visible: true }, projects: { visible: true } },
+            createdAt: now.toISOString()
+        };
+        await setDoc(docRef, defaultData);
+    }
+    
+    function setByPath(obj, dotted, value) {
+        const parts = dotted.split('.');
+        let cur = obj;
+        while (parts.length > 1) {
+            const p = parts.shift();
+            if (!(p in cur) || typeof cur[p] !== 'object' || cur[p] === null) cur[p] = {};
+            cur = cur[p];
+        }
+        if (value?.isEqual?.(deleteField())) {
+            delete cur[parts[0]];
+        } else {
+            cur[parts[0]] = value;
+        }
+    }
+
+    function updateUserData(data) {
+        if (!userId) { // Offline dev mode
+            console.log("Offline update:", data);
+            for (const k in data) {
+                setByPath(userData, k, data[k]);
+            }
+            renderAll();
+            return;
+        }
+        const userDocRef = doc(db, `artifacts/${appId}/users/${userId}/user_data`, 'd20app_data');
+        clearTimeout(debouncedUpdate);
+        debouncedUpdate = setTimeout(() => {
+            updateDoc(userDocRef, data).catch(console.error);
+        }, 300);
+    }
+
+    // --- Helper ---
+    function getCombinedListConfig() {
+        const combined = {};
+        // Base Lists
+        Object.keys(BASE_LIST_CONFIG).forEach(key => {
+            const userList = userData.lists[key] || {};
+            combined[key] = {
+                ...BASE_LIST_CONFIG[key], // Start with default
+                ...userList, // Overlay saved data
+                name: userList.name || BASE_LIST_CONFIG[key].name // Prioritize saved name
+            };
+        });
+        // Custom Lists
+        Object.keys(userData.lists.custom || {}).forEach(key => {
+            combined[key] = userData.lists.custom[key];
+        });
+        return combined;
+    }
+
+
+    function getListData(listKey) {
+        if (!listKey) return null;
+        if (BASE_LIST_CONFIG[listKey]) {
+            return userData?.lists?.[listKey];
+        }
+        return userData?.lists?.custom?.[listKey];
+    }
+
+    function getListPath(listKey) {
+        return BASE_LIST_CONFIG[listKey] ? `lists.${listKey}` : `lists.custom.${listKey}`;
+    }
+    
+    function getAllGroups() {
+        const groups = new Set();
+        const allLists = getCombinedListConfig();
+        Object.keys(allLists).forEach(key => {
+            const listData = getListData(key);
+            if (listData?.groups && Array.isArray(listData.groups)) {
+                listData.groups.forEach(g => groups.add(g));
+            }
+        });
+        return Array.from(groups);
+    }
+
+    // --- Rendering ---
+    function renderAll() {
+        if (!userData) return; // SAFEGUARD: Do not render if userData is not loaded.
+        const activeScreenId = document.querySelector('.screen.active')?.id;
+        if (!activeScreenId) return;
+        const activeScreen = activeScreenId.replace('screen-', '');
+        
+        switch(activeScreen) {
+            case 'home': renderHomeScreen(); break;
+            case 'lists': renderListsScreen(); break;
+            case 'stats': renderStatsScreen(); break;
+            case 'rewards': renderRewardsScreen(); break;
+            case 'profile': renderProfileScreen(); break;
+        }
+    }
+    
+    function renderHomeScreen() {
+        // Preserve the open state of details elements across re-renders
+        const openDetails = new Set();
+        document.querySelectorAll('#active-items-container .commitment-details[open]').forEach(el => {
+            openDetails.add(el.dataset.commitmentId);
+        });
+
+        document.getElementById('home-level').textContent = `Lv. ${userData.gamification?.level || 1}`;
+        document.getElementById('home-points').textContent = `${userData.gamification?.xp || 0} XP`;
+        
+        const todayLog = userData.log?.filter(l => new Date(l.date).toDateString() === new Date().toDateString()) || [];
+        document.getElementById('today-tasks-completed').textContent = todayLog.length;
+        document.getElementById('current-streak').textContent = `${calculateStreak()} days`;
+        
+        const scopeContainer = document.getElementById('home-scope-chips');
+        let currentActiveScope = scopeContainer.querySelector('.chip.active')?.dataset.list || 'personal';
+        scopeContainer.innerHTML = '';
+        let firstVisibleChip = null;
+        
+        const ALL_LISTS = getCombinedListConfig();
+        Object.keys(ALL_LISTS).forEach(key => {
+            if(userData.listSettings?.[key]?.visible && isListActive(key)){
+                if (!firstVisibleChip) firstVisibleChip = key;
+                const chip = document.createElement('button');
+                chip.className = 'chip text-sm';
+                chip.textContent = ALL_LISTS[key].name;
+                chip.dataset.list = key;
+                scopeContainer.appendChild(chip);
+            }
+        });
+
+        if (!scopeContainer.querySelector(`[data-list="${currentActiveScope}"]`)) {
+            currentActiveScope = firstVisibleChip;
+        }
+        
+        const activeChip = scopeContainer.querySelector(`[data-list="${currentActiveScope}"]`);
+        if (activeChip) activeChip.classList.add('active');
+
+        const mainRollContainer = document.getElementById('main-roll-container');
+        const workoutRollContainer = document.getElementById('workout-roll-container');
+        const listData = getListData(currentActiveScope);
+        
+        if (listData?.features?.hasMultiRoll) {
+            mainRollContainer.classList.add('hidden');
+            workoutRollContainer.classList.remove('hidden');
+            workoutRollContainer.innerHTML = '';
+            const labels = listData.labels || {};
+            Object.keys(labels).forEach(laneKey => {
+                const btn = document.createElement('button');
+                btn.dataset.lane = laneKey;
+                btn.dataset.list = currentActiveScope;
+                btn.className = 'workout-roll-btn btn-secondary py-3';
+                btn.textContent = labels[laneKey];
+                workoutRollContainer.appendChild(btn);
+            });
+        } else {
+            mainRollContainer.classList.remove('hidden');
+            workoutRollContainer.classList.add('hidden');
+        }
+        
+        const activeItemsContainer = document.getElementById('active-items-container');
+        activeItemsContainer.innerHTML = '';
+        
+        if (userData.active?.length > 0) {
+            activeItemsContainer.innerHTML += `<h3 class="text-lg font-bold text-gray-300">Active Quests</h3>`;
+            userData.active.forEach(task => {
+                const rerollButtonHtml = (userData.preferences?.enableRerolls ?? true)
+                    ? `<button data-task-category="${task.category}" class="reroll-task-btn btn-secondary py-2 px-4"><i class="fas fa-redo"></i></button>`
+                    : '';
+                activeItemsContainer.innerHTML += `
+                        <div class="card p-4">
+                            <h3 class="font-bold text-lg mb-2 text-gold">Quest: ${ALL_LISTS[task.category]?.name || 'Task'}</h3>
+                            <p class="text-gray-200 mb-4">${task.text}</p>
+                            <div class="flex space-x-2">
+                                <button data-task-id="${task.id}" class="complete-task-btn btn-primary flex-grow py-2">Complete</button>
+                                ${rerollButtonHtml}
+                            </div>
+                        </div>`;
+            });
+        }
+        
+        if (userData.commitments?.length > 0) {
+            activeItemsContainer.innerHTML += `<h3 class="text-lg font-bold text-gray-300 mt-6">Commitments</h3>`;
+            userData.commitments.forEach(c => {
+                 let progressHtml = '';
+                 
+                 const subtasksComplete = !c.features?.hasSubtasks || (c.subtasks?.length === 0 || c.subtasks.every(st => st.done));
+                 const sessionsComplete = !c.features?.sessionsRequired || ((c.sessionsLogged || 0) >= c.sessionsTarget);
+                 const isComplete = subtasksComplete && sessionsComplete;
+
+                if (c.features?.hasSubtasks) {
+                    const completed = c.subtasks?.filter(st => st.done).length || 0;
+                    const total = c.subtasks?.length || 0;
+                    const perc = total > 0 ? (completed / total) * 100 : 0;
+                    progressHtml += `<div class="w-full bg-gray-700 rounded-full h-2.5 my-2"><div class="bg-gold h-2.5 rounded-full" style="width: ${perc}%"></div></div>`;
+                }
+
+                if (c.features?.sessionsRequired) {
+                    const logged = c.sessionsLogged || 0;
+                    progressHtml += `<p class="text-sm text-center text-gray-400 my-2">${logged} / ${c.sessionsTarget} sessions logged.</p>`;
+                }
+
+                // Conditionally build the subtask section
+                let subtaskSectionHtml = '';
+                if (c.features?.hasSubtasks) {
+                    const isOpen = openDetails.has(c.id);
+                    const summaryText = isOpen ? 'Hide Subtasks' : 'View/Add Subtasks';
+
+                    const subtaskListHtml = (c.subtasks && c.subtasks.length > 0)
+                        ? c.subtasks.map(st => `
+                             <div class="flex items-center">
+                                <input type="checkbox" id="st-${st.id}" data-commitment-id="${c.id}" data-subtask-id="${st.id}" class="homescreen-subtask-checkbox form-checkbox bg-gray-700 border-gray-500 text-gold focus:ring-gold mr-2" ${st.done ? 'checked' : ''}>
+                                <label for="st-${st.id}" class="text-sm ${st.done ? 'text-gray-500 line-through' : 'text-gray-300'}">${st.text}</label>
+                            </div>
+                        `).join('')
+                        : '';
+
+                    subtaskSectionHtml = `
+                        <details class="commitment-details mt-2" data-commitment-id="${c.id}" ${isOpen ? 'open' : ''}>
+                            <summary class="text-xs text-gray-400 cursor-pointer">${summaryText}</summary>
+                            <div class="mt-2 pl-2 border-l-2 border-gray-700 space-y-2">
+                                <div class="space-y-1">${subtaskListHtml}</div>
+                                <form class="add-subtask-form flex space-x-2 pt-2">
+                                     <input type="text" placeholder="New subtask..." class="new-subtask-input flex-grow bg-gray-800 border-gray-600 rounded-lg px-2 py-1 text-sm">
+                                     <button type="submit" class="btn-secondary px-3 text-xs">Add</button>
+                                </form>
+                            </div>
+                        </details>
+                    `;
+                }
+
+                activeItemsContainer.innerHTML += `
+                    <div class="card p-4">
+                        <div class="flex justify-between items-start">
+                             <div>
+                                <h3 class="font-bold text-lg text-gold">Commitment: ${c.name}</h3>
+                                <p class="text-xs text-gray-400">Due: ${new Date(c.due).toLocaleDateString()}</p>
+                            </div>
+                            <button data-commitment-id="${c.id}" class="complete-commitment-btn text-2xl ${isComplete ? 'text-gold cursor-pointer' : 'text-gray-600 cursor-not-allowed'}" ${!isComplete ? 'disabled' : ''}>
+                                <i class="fas fa-check-circle"></i>
+                            </button>
+                        </div>
+                        ${progressHtml}
+                        ${subtaskSectionHtml}
+                        <div class="flex space-x-2 mt-3">
+                            <button data-commitment-id="${c.id}" class="log-session-btn btn-secondary flex-grow py-2">Log Session</button>
+                            <button data-commitment-id="${c.id}" class="view-logs-btn btn-secondary px-4"><i class="fas fa-history"></i></button>
+                        </div>
+                    </div>`;
+            });
+        }
+        
+        const rewardsContainer = document.getElementById('unclaimed-rewards-container');
+        rewardsContainer.innerHTML = '';
+        if (userData.unclaimedRewards?.length > 0) {
+              rewardsContainer.innerHTML += `<h3 class="text-lg font-bold text-gray-300">Claim Your Rewards</h3>`;
+              userData.unclaimedRewards.forEach(reward => {
+                  rewardsContainer.innerHTML += `
+                      <div class="card p-4 flex justify-between items-center">
+                          <div>
+                              <p class="font-semibold text-gold"><i class="fas fa-gift mr-2"></i>${reward.text}</p>
+                              <p class="text-xs text-gray-400">From ${ALL_LISTS[reward.listKey]?.name || ''} list</p>
+                          </div>
+                          <button data-reward-id="${reward.id}" class="claim-reward-btn btn-primary px-4 py-2">Claim</button>
+                      </div>
+                  `;
+              });
+        }
+    }
+
+    function renderListsScreen() {
+        const listTabsContainer = document.getElementById('list-tabs');
+        const listsContentContainer = document.getElementById('lists-content');
+        listTabsContainer.innerHTML = '';
+        listsContentContainer.innerHTML = '';
+
+        let firstVisibleList = null;
+        let isCurrentTabVisible = false;
+        
+        const ALL_LISTS = getCombinedListConfig();
+        Object.keys(ALL_LISTS).forEach(key => {
+            if(userData.listSettings?.[key]?.visible) {
+                if(!firstVisibleList) firstVisibleList = key;
+                if(key === currentActiveListTab) isCurrentTabVisible = true;
+                const tab = document.createElement('button');
+                tab.className = 'py-2 px-4 font-semibold text-gray-400 border-b-2 border-transparent whitespace-nowrap';
+                tab.textContent = ALL_LISTS[key].name;
+                tab.dataset.list = key;
+                listTabsContainer.appendChild(tab);
+            }
+        });
+        
+        const listToRender = isCurrentTabVisible && userData.listSettings?.[currentActiveListTab]?.visible ? currentActiveListTab : firstVisibleList;
+        if(listToRender){
+            const activeTab = listTabsContainer.querySelector(`[data-list="${listToRender}"]`);
+            if (activeTab) {
+                activeTab.classList.add('text-gold', 'border-gold', 'bg-gray-800');
+                activeTab.scrollIntoView({ behavior: 'smooth', inline: 'center' });
+            }
+            currentActiveListTab = listToRender;
+            renderListContent(listToRender);
+        }
+    }
+    
+    function renderListContent(listKey) {
+        const contentContainer = document.getElementById('lists-content');
+        contentContainer.innerHTML = '';
+        const listData = getListData(listKey);
+        const listConfig = getCombinedListConfig()[listKey];
+
+        if (!listData || !listConfig) {
+            contentContainer.innerHTML = `<p class="text-center text-gray-500">Could not load list data.</p>`;
+            return;
+        }
+
+        const features = listData.features || {};
+        let itemCount = 0;
+        if(features.hasMultiRoll) {
+            // This is a placeholder, individual counts will be in the list display
+            Object.values(listData.sub || {}).forEach(lane => itemCount += lane.length);
+        } else if (features.hasSubtasks || features.hasSessionLogging) {
+            itemCount = (listData.items || []).length;
+        } else {
+            itemCount = (listData.tasks || []).length;
+        }
+
+        const card = document.createElement('div');
+        card.className = 'card p-4';
+
+        let listHtml = `<div class="flex justify-between items-center mb-2">
+                                <h2 class="text-xl font-bold">${listConfig.name} ${!features.hasMultiRoll ? `<span class="text-sm text-gray-400">(${itemCount}/20)</span>` : ''}</h2>
+                                <button data-list="${listKey}" class="show-list-settings-btn text-gray-400 hover:text-white"><i class="fas fa-cog text-lg"></i></button>
+                            </div>`;
+        
+        if (features.hasMultiRoll) {
+            listHtml += `<div class="space-y-3">`;
+            Object.keys(listData.labels || {}).forEach(laneKey => {
+                const laneItems = listData.sub?.[laneKey] || [];
+                const laneName = listData.labels?.[laneKey] || 'Unnamed Lane';
+                const exercisesHtml = laneItems.map(task => `<li>${task.text}</li>`).join('') || '<li class="text-gray-500">No exercises.</li>';
+                listHtml += `<div><h3 class="font-semibold text-gold">${laneName} <span class="text-sm text-gray-400">(${laneItems.length}/20)</span></h3><ul class="list-disc pl-5 text-gray-300">${exercisesHtml}</ul></div>`;
+            });
+            listHtml += `</div>`;
+        } else if (features.hasSubtasks || features.hasSessionLogging) {
+             const itemsHtml = (listData.items || []).map(p => `<li>${p.text} (${p.subtasks?.length || 0} subtasks)</li>`).join('') || '<li class="text-gray-500">No projects.</li>';
+             listHtml += `<ul class="list-disc pl-5 text-gray-300">${itemsHtml}</ul>`;
+        } else { // standard
+             const items = listData.tasks || [];
+             const tasksHtml = items.map(t => `<li>${t.text} <span class="text-xs text-gray-500 capitalize">(${t.difficulty})</span></li>`).join('') || '<li class="text-gray-500">No tasks.</li>';
+             listHtml += `<ul class="list-disc pl-5 text-gray-300">${tasksHtml}</ul>`;
+        }
+        
+        card.innerHTML = listHtml;
+        const buttonContainer = document.createElement('div');
+        buttonContainer.className = 'flex space-x-2 mt-4';
+        
+        const manageButton = document.createElement('button');
+        manageButton.className = 'btn-secondary flex-grow py-2 text-sm';
+        manageButton.innerHTML = `<i class="fas fa-edit mr-2"></i> Manage Items`;
+        manageButton.onclick = () => showItemEditorModal(listKey);
+        buttonContainer.appendChild(manageButton);
+        
+        const addButton = document.createElement('button');
+        addButton.className = 'btn-secondary flex-grow py-2 text-sm';
+        addButton.innerHTML = `<i class="fas fa-plus mr-2"></i> Add Item`;
+        addButton.onclick = () => showAddItemModal(listKey);
+        buttonContainer.appendChild(addButton);
+
+        card.appendChild(buttonContainer);
+        contentContainer.appendChild(card);
+    }
+
+    function renderStatsScreen() {
+        // Basic Stats
+        const totalPoints = userData.log?.reduce((acc, item) => acc + (item.points || 0), 0) || 0;
+        document.getElementById('stats-total-points').textContent = totalPoints;
+        document.getElementById('stats-current-streak').textContent = `${calculateStreak()} days`;
+        const todayLog = userData.log?.filter(l => new Date(l.date).toDateString() === new Date().toDateString()) || [];
+        document.getElementById('stats-today-tasks').textContent = todayLog.length;
+        document.getElementById('stats-level').textContent = userData.gamification?.level || 1;
+
+        // XP Bar
+        const xp = userData.gamification?.xp || 0;
+        const nextLevelAt = userData.gamification?.nextLevelAt || 100;
+        const xpPercentage = (xp / nextLevelAt) * 100;
+        document.getElementById('stats-xp-bar').style.width = `${xpPercentage}%`;
+        document.getElementById('stats-xp-text').textContent = `${xp} / ${nextLevelAt} XP`;
+        
+        const ALL_LISTS = getCombinedListConfig();
+        const milestonesGrid = document.getElementById('lifetime-milestones-grid');
+        milestonesGrid.innerHTML = '';
+
+        // Dynamic Time Milestones
+        Object.keys(ALL_LISTS).forEach(key => {
+            const listData = getListData(key);
+            const isVisible = userData.listSettings?.[key]?.visible;
+            if (isVisible && listData?.features?.hasSessionLogging) {
+                const totalTime = userData.log
+                    ?.filter(l => l.category === key && l.type === 'session')
+                    .reduce((sum, l) => sum + (l.timeSpent || 0), 0) || 0;
+
+                if (totalTime > 0) {
+                     milestonesGrid.innerHTML += `
+                        <div class="card p-4">
+                            <p class="text-gray-400 text-sm">${ALL_LISTS[key].name} Time</p>
+                            <p class="text-2xl font-bold text-white">${formatTime(totalTime)}</p>
+                        </div>`;
+                }
+            }
+        });
+        
+        // Rewards Claimed Milestone
+        const rewardsClaimed = userData.log?.filter(l => l.type === 'reward_claimed').length || 0;
+        milestonesGrid.innerHTML += `
+            <div class="card p-4">
+                <p class="text-gray-400 text-sm">Rewards Claimed</p>
+                <p class="text-2xl font-bold text-white">${rewardsClaimed}</p>
+            </div>`;
+
+
+        // Recent Activity
+        const activityFeed = document.getElementById('recent-activity-feed');
+        activityFeed.innerHTML = '';
+        if (!userData.log || userData.log.length === 0) {
+            activityFeed.innerHTML = '<p class="text-gray-500 text-center">No activity yet.</p>';
+        } else {
+            [...userData.log].reverse().slice(0, 10).forEach(item => {
+                const div = document.createElement('div');
+                div.className = 'flex justify-between items-center text-sm';
+                let icon = 'fa-check';
+                const listConfig = ALL_LISTS[item.category];
+                if (item.type === 'reward_claimed') icon = 'fa-gift';
+                else if (item.type === 'session') icon = 'fa-clock';
+                else if (listConfig) icon = listConfig.icon;
+                
+                div.innerHTML = `<span><i class="fas ${icon} text-gold mr-2"></i> ${item.text || 'Completed task'}</span><span class="text-gray-400">${new Date(item.date).toLocaleDateString()}</span>`;
+                activityFeed.appendChild(div);
+            });
+        }
+    }
+    
+    function renderRewardsScreen() {
+        const container = document.getElementById('rewards-list');
+        container.innerHTML = '';
+        const ALL_LISTS = getCombinedListConfig();
+        Object.keys(ALL_LISTS).forEach(key => {
+            if (userData.listSettings?.[key]?.visible) {
+                 const listData = getListData(key);
+                 if (!listData) return;
+                 const points = listData.points || 0;
+                 const threshold = listData.rewardThreshold || 1;
+                 const progress = Math.min((points / threshold) * 100, 100);
+                 const canClaim = points >= threshold;
+                 const hasRewards = listData.rewards?.length > 0;
+                 
+                 container.innerHTML += `
+                     <div class="card p-4">
+                         <div class="flex justify-between items-center mb-2">
+                             <h3 class="font-bold text-lg">${ALL_LISTS[key].name}</h3>
+                             <span class="text-sm font-semibold ${canClaim ? 'text-gold' : 'text-gray-400'}">${points} / ${threshold}</span>
+                         </div>
+                         <div class="w-full bg-gray-700 rounded-full h-3"><div class="bg-gold h-3 rounded-full" style="width: ${progress}%"></div></div>
+                         <div class="flex space-x-2 mt-3">
+                            <button data-list="${key}" class="roll-reward-btn btn-primary w-full py-2 ${(!canClaim || !hasRewards) ? 'opacity-50 cursor-not-allowed' : ''}" ${(!canClaim || !hasRewards) ? 'disabled' : ''}> <i class="fas fa-dice mr-2"></i> Roll </button>
+                            <button data-list="${key}" class="manage-rewards-btn btn-secondary px-4"><i class="fas fa-edit"></i></button>
+                        </div>
+                     </div>`;
+            }
+        });
+    }
+
+    function renderProfileScreen() {
+        document.getElementById('profile-level').textContent = `Level ${userData.gamification?.level || 1}`;
+        
+        const togglesContainer = document.getElementById('list-visibility-toggles');
+        togglesContainer.innerHTML = '';
+        const ALL_LISTS = getCombinedListConfig();
+        Object.keys(ALL_LISTS).forEach(key => {
+            const isVisible = userData.listSettings?.[key]?.visible;
+            togglesContainer.innerHTML += `
+                <div class="flex justify-between items-center">
+                    <span>${ALL_LISTS[key].name}</span>
+                    <button data-list="${key}" class="list-visibility-toggle text-2xl"><i class="far ${isVisible ? 'fa-check-square text-gold' : 'fa-square'}"></i></button>
+                </div>`;
+        });
+
+        const soundFx = userData.preferences?.soundFx;
+        const autoSkipWeekends = userData.preferences?.autoSkipWeekends;
+        const timeWindowOverride = userData.preferences?.timeWindowOverride;
+        const enableRerolls = userData.preferences?.enableRerolls ?? true;
+        document.getElementById('setting-sound').innerHTML = `<i class="fas ${soundFx ? 'fa-volume-up' : 'fa-volume-mute'}"></i>`;
+        document.getElementById('setting-skip-weekends').innerHTML = `<i class="far ${autoSkipWeekends ? 'fa-check-square text-gold' : 'fa-square'}"></i>`;
+        document.getElementById('setting-time-override').innerHTML = `<i class="far ${timeWindowOverride ? 'fa-check-square text-gold' : 'fa-square'}"></i>`;
+        document.getElementById('setting-enable-rerolls').innerHTML = `<i class="far ${enableRerolls ? 'fa-check-square text-gold' : 'fa-square'}"></i>`;
+        const prm = userData.preferences?.paramRollMode || 'independent';
+        document.getElementById('setting-param-roll').textContent = prm === 'single' ? 'Single Roll' : 'Independent';
+    }
+
+    // --- Event Handling ---
+    function setupEventListeners() {
+        tabItems.forEach(item => {
+            item.addEventListener('click', () => {
+                const targetScreen = item.dataset.screen;
+                screens.forEach(s => s.classList.toggle('active', s.id === `screen-${targetScreen}`));
+                tabItems.forEach(t => t.classList.toggle('active', t.dataset.screen === targetScreen));
+                renderAll();
+            });
+        });
+        
+        rollButton.addEventListener('click', () => handleRoll(null));
+        document.getElementById('add-list-btn').addEventListener('click', () => showListEditorModal());
+        
+        // Listen for the toggle event on details elements to change the summary text
+        document.body.addEventListener('toggle', e => {
+            const detailsElement = e.target.closest('.commitment-details');
+            if (detailsElement) {
+                const summaryElement = detailsElement.querySelector('summary');
+                if (summaryElement) {
+                    summaryElement.textContent = detailsElement.open ? 'Hide Subtasks' : 'View/Add Subtasks';
+                }
+            }
+        }, true); // Use capture phase to ensure this runs immediately
+
+        // Event listener specifically for form submissions to prevent page reload
+        document.body.addEventListener('submit', e => {
+            const addSubtaskForm = e.target.closest('.add-subtask-form');
+            if (addSubtaskForm) {
+                e.preventDefault();
+                const commitmentId = addSubtaskForm.closest('.commitment-details').dataset.commitmentId;
+                const input = addSubtaskForm.querySelector('.new-subtask-input');
+                const text = input.value.trim();
+                if (text && commitmentId) {
+                    const commitment = userData.commitments.find(c => c.id === commitmentId);
+                    if (commitment) {
+                        const newSubtask = { id: uuid(), text, done: false };
+                        const updatedSubtasks = [...(commitment.subtasks || []), newSubtask];
+                        const updatedCommitments = userData.commitments.map(c => 
+                            c.id === commitmentId ? { ...c, subtasks: updatedSubtasks } : c
+                        );
+                        updateUserData({ commitments: updatedCommitments });
+                        input.value = '';
+                    }
+                }
+            }
+        });
+
+        document.body.addEventListener('click', e => {
+            const scopeChip = e.target.closest('#home-scope-chips .chip');
+            if (scopeChip) {
+                document.querySelectorAll('#home-scope-chips .chip').forEach(c => c.classList.remove('active'));
+                scopeChip.classList.add('active');
+                renderHomeScreen();
+            }
+            
+            const listTab = e.target.closest('#list-tabs button');
+            if(listTab) {
+                currentActiveListTab = listTab.dataset.list;
+                renderListsScreen();
+            }
+            
+            const visibilityToggle = e.target.closest('.list-visibility-toggle');
+            if (visibilityToggle) {
+                const listKey = visibilityToggle.dataset.list;
+                updateUserData({ [`listSettings.${listKey}.visible`]: !userData.listSettings?.[listKey]?.visible });
+            }
+
+            if (e.target.closest('#setting-sound')) updateUserData({ 'preferences.soundFx': !userData.preferences?.soundFx });
+            if (e.target.closest('#setting-skip-weekends')) updateUserData({ 'preferences.autoSkipWeekends': !userData.preferences?.autoSkipWeekends });
+            if (e.target.closest('#setting-time-override')) updateUserData({ 'preferences.timeWindowOverride': !userData.preferences?.timeWindowOverride });
+            if (e.target.closest('#setting-enable-rerolls')) updateUserData({ 'preferences.enableRerolls': !(userData.preferences?.enableRerolls ?? true) });
+            if (e.target.closest('#copy-user-id')) {
+                if (userId) {
+                    const tempInput = document.createElement('input');
+                    tempInput.value = userId;
+                    document.body.appendChild(tempInput);
+                    tempInput.select();
+                    document.execCommand('copy');
+                    document.body.removeChild(tempInput);
+                    showToast('User ID copied!');
+                } else {
+                     showToast('No User ID in offline mode', 'info');
+                }
+            }
+            if (e.target.closest('#setting-param-roll')) {
+                const newMode = (userData.preferences?.paramRollMode || 'independent') === 'independent' ? 'single' : 'independent';
+                updateUserData({ 'preferences.paramRollMode': newMode });
+            }
+
+            const completeBtn = e.target.closest('.complete-task-btn');
+            if (completeBtn) handleCompleteTask(completeBtn.dataset.taskId);
+
+            const completeCommitmentBtn = e.target.closest('.complete-commitment-btn');
+            if (completeCommitmentBtn) handleCompleteCommitment(completeCommitmentBtn.dataset.commitmentId);
+            
+            const rerollBtn = e.target.closest('.reroll-task-btn');
+            if (rerollBtn) handleRoll(rerollBtn.dataset.taskCategory);
+
+            const rewardBtn = e.target.closest('.roll-reward-btn');
+            if (rewardBtn) handleRollReward(rewardBtn.dataset.list);
+
+            const claimRewardBtn = e.target.closest('.claim-reward-btn');
+            if (claimRewardBtn) handleClaimReward(claimRewardBtn.dataset.rewardId);
+            
+            const manageRewardsBtn = e.target.closest('.manage-rewards-btn');
+            if(manageRewardsBtn) showRewardEditorModal(manageRewardsBtn.dataset.list);
+
+            const settingsBtn = e.target.closest('.show-list-settings-btn');
+            if(settingsBtn) showListEditorModal(settingsBtn.dataset.list);
+
+            const logSessionBtn = e.target.closest('.log-session-btn');
+            if (logSessionBtn) showLogSessionModal(logSessionBtn.dataset.commitmentId);
+
+            const workoutRollBtn = e.target.closest('.workout-roll-btn');
+            if (workoutRollBtn) handleWorkoutRoll(workoutRollBtn.dataset.list, workoutRollBtn.dataset.lane);
+            
+            const viewLogsBtn = e.target.closest('.view-logs-btn');
+            if (viewLogsBtn) showViewLogsModal(viewLogsBtn.dataset.commitmentId);
+            
+            // REMOVED: This logic has been moved to the 'submit' event listener to handle form submissions correctly.
+            
+            // Handle group roll dropdown
+            const rollAllBtn = e.target.closest('#roll-all-button');
+            if (rollAllBtn) {
+                toggleGroupRollDropdown();
+            } else if (!e.target.closest('#group-roll-dropdown')) {
+                document.getElementById('group-roll-dropdown').classList.add('hidden');
+            }
+
+            const groupDropdownItem = e.target.closest('.roll-group-item');
+            if(groupDropdownItem) {
+                e.preventDefault();
+                const group = groupDropdownItem.dataset.group;
+                executeGroupRoll(group === 'all' ? [] : [group]);
+                document.getElementById('group-roll-dropdown').classList.add('hidden');
+            }
+
+        });
+
+        document.body.addEventListener('change', e => {
+            const subtaskCheckbox = e.target.closest('.homescreen-subtask-checkbox');
+            if (subtaskCheckbox) {
+                const { commitmentId, subtaskId } = subtaskCheckbox.dataset;
+                const isDone = subtaskCheckbox.checked;
+
+                const updatedCommitments = userData.commitments.map(c => {
+                    if (c.id === commitmentId) {
+                        const updatedSubtasks = c.subtasks.map(st => 
+                            st.id === subtaskId ? { ...st, done: isDone } : st
+                        );
+                        return { ...c, subtasks: updatedSubtasks };
+                    }
+                    return c;
+                });
+                updateUserData({ commitments: updatedCommitments });
+            }
+        });
+
+        modal.addEventListener('click', e => {
+            if (e.target === modal) {
+                hideModal();
+                return;
+            }
+            const closeButton = e.target.closest('#modal-cancel-btn, #modal-close-btn, #modal-roll-later-btn');
+            if (closeButton) {
+                hideModal();
+            }
+        });
+    }
+
+    // --- Game Mechanics & Actions ---
+    function rollD20Animation(callback) {
+        const rollValue = Math.floor(Math.random() * 20) + 1;
+        d20Result.textContent = '';
+        d20Container.classList.add('d20-rolling');
+        let spinCount = 0;
+        const spinInterval = setInterval(() => {
+            d20Result.textContent = Math.floor(Math.random() * 20) + 1;
+            spinCount++;
+            if (spinCount > 10) {
+                clearInterval(spinInterval);
+                d20Result.textContent = rollValue;
+                d20Container.classList.remove('d20-rolling');
+                if (callback) callback(rollValue);
+            }
+        }, 50);
+    }
+
+    function handleRoll(categoryOverride = null) {
+        if (isRolling) return;
+        isRolling = true;
+        
+        const scope = categoryOverride || document.querySelector('#home-scope-chips .chip.active')?.dataset.list;
+        if (!scope) {
+            isRolling = false;
+            return showToast("Please select a scope to roll for.", "error");
+        }
+
+        // If this is a NEW roll (not a re-roll), check for existing active items.
+        if (!categoryOverride) {
+            const hasActiveTask = userData.active?.some(t => t.category === scope);
+            const hasActiveCommitment = userData.commitments?.some(c => c.category === scope);
+            if (hasActiveTask || hasActiveCommitment) {
+                isRolling = false;
+                return showToast("A quest for this list is already active.", "error");
+            }
+        }
+        
+        rollD20Animation(roll => assignTaskFromRoll(scope, roll, null, () => isRolling = false));
+    }
+
+    function handleWorkoutRoll(listKey, laneKey) {
+        if (isRolling) return;
+        isRolling = true;
+
+        if (!listKey || !laneKey) {
+            isRolling = false;
+            return;
+        }
+
+        if (userData.active?.some(task => task.category === listKey)) {
+            isRolling = false;
+            return showToast("A workout quest is already active for this list.", "error");
+        }
+
+        rollD20Animation(roll => {
+            const listData = getListData(listKey);
+            if (!listData?.sub) {
+                isRolling = false;
+                return showToast("Workout list data is corrupt.", "error");
+            }
+            
+            const taskPool = listData.sub[laneKey] || [];
+            if (taskPool.length === 0) {
+                 isRolling = false;
+                 return showToast(`No exercises in ${laneKey} lane.`, "error");
+            }
+            
+            const selectedTask = pickItemByRoll(listKey, taskPool, roll, laneKey);
+            if (!selectedTask) {
+                isRolling = false;
+                return showToast("Failed to select an item.", "error");
+            }
+            
+            const rollConfigs = listData.rollConfigs?.[laneKey] || [];
+
+            const newActiveTask = { ...selectedTask, id: uuid(), sourceId: selectedTask.id, type: 'task', category: listKey, difficulty: selectedTask.difficulty || 'medium', created: Date.now(), repeat: 'once' };
+
+            if (rollConfigs.length > 0) {
+                showParameterRollModal(newActiveTask, listKey, laneKey, rollConfigs, () => isRolling = false);
+            } else {
+                const otherTasks = userData.active?.filter(t => t.category !== listKey) || [];
+                updateUserData({ active: [...otherTasks, newActiveTask] });
+                showToast(`New workout: ${selectedTask.text}`);
+                isRolling = false;
+            }
+        });
+    }
+    
+    function assignTaskFromRoll(listKey, roll1, laneKey = null, onCompleteCallback = null) {
+        const listData = getListData(listKey);
+        if (!listData) {
+            if(onCompleteCallback) onCompleteCallback();
+            return showToast(`Could not find data for list: ${listKey}`, "error");
+        }
+
+        const features = listData.features || {};
+        const usesCommitments = features.hasSubtasks || features.hasSessionLogging;
+
+        let itemPool;
+        if (features.hasMultiRoll) {
+            itemPool = listData.sub?.[laneKey] || [];
+        } else {
+            itemPool = usesCommitments ? listData.items : listData.tasks;
+        }
+        itemPool = itemPool || [];
+
+        // When re-rolling, filter out the currently active task to ensure a different one is selected.
+        const currentActiveTask = userData.active?.find(t => t.category === listKey);
+        if (currentActiveTask && itemPool.length > 1) {
+            itemPool = itemPool.filter(item => item.id !== currentActiveTask.sourceId);
+        }
+
+        // *** NEW FEATURE: Filter out completed repeatable tasks from the current cycle ***
+        if (!usesCommitments && listData.features?.repeatableQuests) {
+            const completedInCycle = listData.completedCycleTasks || [];
+            if (completedInCycle.length > 0) {
+                const availablePool = itemPool.filter(t => !completedInCycle.includes(t.id));
+                // Only use the filtered pool if it's not empty
+                if (availablePool.length > 0) {
+                    itemPool = availablePool;
+                }
+            }
+        }
+
+
+        if (itemPool.length === 0) {
+             if(onCompleteCallback) onCompleteCallback();
+             return showToast(`No items in this list to roll.`, "error");
+        }
+
+        const selectedItem = pickItemByRoll(listKey, itemPool, roll1, laneKey);
+        if (!selectedItem) {
+            if(onCompleteCallback) onCompleteCallback();
+            return showToast("Failed to select an item from list.", "error");
+        }
+
+        if (usesCommitments) {
+            const newCommitment = { 
+                ...selectedItem,
+                id: uuid(),
+                name: selectedItem.text,
+                category: listKey,
+                sessions: [],
+                features: {
+                    hasSubtasks: !!features.hasSubtasks,
+                    hasSessionLogging: !!features.hasSessionLogging,
+                    sessionsRequired: !!features.sessionsRequired
+                }
+            };
+            if(features.hasSubtasks) {
+                 newCommitment.subtasks = (selectedItem.subtasks || []).map(st => ({...st, id: uuid(), done: false}));
+            }
+            
+            if (features.hasDeadline && listData.deadlineRange) {
+                 const days = rollParamValue(listData.deadlineRange);
+                 const dueDate = new Date();
+                 dueDate.setDate(dueDate.getDate() + days);
+                 newCommitment.due = dueDate.toISOString();
+            } else {
+                const dueDate = new Date();
+                dueDate.setMonth(dueDate.getMonth() + 1, 0);
+                newCommitment.due = dueDate.toISOString();
+            }
+
+            if (features.sessionsRequired && listData.sessionTargetRange) {
+                newCommitment.sessionsTarget = rollParamValue(listData.sessionTargetRange);
+                newCommitment.sessionsLogged = 0;
+            }
+
+            updateUserData({ commitments: [...(userData.commitments || []), newCommitment] });
+            showToast(`New Commitment: ${newCommitment.name}`);
+            if(onCompleteCallback) onCompleteCallback();
+
+        } else { // Standard Task
+             const newActiveTask = { 
+                 ...selectedItem,
+                 id: uuid(), 
+                 sourceId: selectedItem.id,
+                 type: 'task', 
+                 category: listKey,
+                 repeat: selectedItem.repeat || 'once',
+                 created: Date.now() 
+             };
+            const otherTasks = userData.active?.filter(t => t.category !== listKey) || [];
+            const rollConfigs = (features.hasMultiRoll ? listData.rollConfigs?.[laneKey] : listData.rollConfigs?.default) || [];
+
+            if (features.hasSupplementalRolls && rollConfigs.length > 0) {
+                showParameterRollModal(newActiveTask, listKey, laneKey, rollConfigs, onCompleteCallback);
+            } else {
+                updateUserData({ active: [...otherTasks, newActiveTask] });
+                showToast(`New task: ${newActiveTask.text}`);
+                if(onCompleteCallback) onCompleteCallback();
+            }
+        }
+    }
+
+    function handleCompleteTask(taskId) {
+        const completedTask = userData.active?.find(t => t.id === taskId);
+        if(!completedTask) return;
+
+        const remainingTasks = userData.active.filter(t => t.id !== taskId);
+        const points = DIFFICULTY_POINTS[completedTask.difficulty] || 1;
+        const newLogEntry = { date: Date.now(), type: 'task', category: completedTask.category, text: completedTask.text, points };
+        
+        let newXp = (userData.gamification?.xp || 0) + points;
+        let newLevel = userData.gamification?.level || 1;
+        let nextLevelAt = userData.gamification?.nextLevelAt || 100;
+        while (newXp >= nextLevelAt) { newXp -= nextLevelAt; newLevel++; nextLevelAt = Math.floor(nextLevelAt * 1.5); }
+
+        const listKey = completedTask.category;
+        const listData = getListData(listKey);
+        if (!listData) return;
+        const listPath = getListPath(listKey);
+        const oldPoints = listData.points || 0;
+        const newPoints = oldPoints + points;
+        
+        let updates = { active: remainingTasks, log: [...(userData.log || []), newLogEntry], 'gamification.xp': newXp, 'gamification.level': newLevel, 'gamification.nextLevelAt': nextLevelAt, [`${listPath}.points`]: newPoints };
+        
+        // *** NEW FEATURE: Handle repeatable task cycle ***
+        if (completedTask.repeat === 'once') {
+            const sourceList = listData.tasks || [];
+            updates[`${listPath}.tasks`] = sourceList.filter(t => t.id !== completedTask.sourceId);
+        } else if (completedTask.repeat === 'ask') {
+            setTimeout(() => showRepeatTaskModal(completedTask), 100);
+        } else if (completedTask.repeat === 'always' && listData.features?.repeatableQuests) {
+            const sourceList = listData.tasks || [];
+            let completedInCycle = [...(listData.completedCycleTasks || []), completedTask.sourceId];
+            
+            const allTaskIdsInList = sourceList.map(t => t.id);
+            const isCycleComplete = allTaskIdsInList.every(id => completedInCycle.includes(id));
+
+            if (isCycleComplete) {
+                updates[`${listPath}.completedCycleTasks`] = []; 
+                showToast(`${getCombinedListConfig()[listKey]?.name} cycle complete! Resetting.`, 'info');
+            } else {
+                updates[`${listPath}.completedCycleTasks`] = completedInCycle;
+            }
+        }
+
+
+        updateUserData(updates);
+        showToast(`Task completed! +${points} XP`, "success");
+
+        if(newPoints >= listData.rewardThreshold && oldPoints < listData.rewardThreshold) {
+            setTimeout(() => showRewardEarnedModal(listKey), 500);
+        }
+    }
+    
+    function handleCompleteCommitment(commitmentId) {
+        const commitment = userData.commitments?.find(c => c.id === commitmentId);
+        if(!commitment) return;
+        showModal(`
+            <h2 class="text-xl font-bold text-center mb-2">Complete Commitment?</h2>
+            <p class="text-center text-gray-300 mb-6">Are you sure you want to mark "${commitment.name}" as complete?</p>
+            <div class="flex space-x-2">
+                <button id="modal-cancel-btn" class="btn-secondary w-full py-2">Cancel</button>
+                <button id="modal-confirm-btn" class="btn-primary w-full py-2">Confirm</button>
+            </div>
+        `);
+        document.getElementById('modal-confirm-btn').onclick = () => {
+            const remaining = userData.commitments.filter(c => c.id !== commitmentId);
+            const points = 20; // Example points for a big commitment
+            const newLogEntry = { date: Date.now(), type: 'commitment', category: commitment.category, text: `Completed: ${commitment.name}`, points };
+            
+            let newXp = (userData.gamification?.xp || 0) + points;
+            
+            updateUserData({
+                commitments: remaining,
+                log: [...(userData.log || []), newLogEntry],
+                'gamification.xp': newXp
+            });
+            hideModal();
+            showToast(`Commitment completed! +${points} XP`, "success");
+        };
+    }
+
+    function handleRollReward(listKey) {
+        const list = getListData(listKey);
+        if (!list?.rewards?.length) return showToast("No rewards to claim.", "error");
+        
+        const rewardIndex = Math.floor(Math.random() * list.rewards.length);
+        const claimedReward = list.rewards[rewardIndex];
+
+        const listPath = getListPath(listKey);
+        const newPoints = (list.points || 0) % (list.rewardThreshold || 1);
+        const newUnclaimedReward = { id: uuid(), text: claimedReward.text, listKey: listKey, rolledAt: Date.now() };
+
+        updateUserData({ 
+            [`${listPath}.points`]: newPoints,
+            unclaimedRewards: [...(userData.unclaimedRewards || []), newUnclaimedReward]
+        });
+        hideModal(); // Hide the "roll now/later" modal
+        showToast(`Reward unlocked: ${claimedReward.text}!`, "success");
+    }
+
+    function handleClaimReward(rewardId) {
+        const reward = userData.unclaimedRewards?.find(r => r.id === rewardId);
+        if (!reward) return;
+
+        const newLogEntry = {
+            date: Date.now(),
+            type: 'reward_claimed',
+            category: reward.listKey,
+            text: `Claimed: ${reward.text}`
+        };
+
+        const remaining = userData.unclaimedRewards.filter(r => r.id !== rewardId);
+        updateUserData({ 
+            unclaimedRewards: remaining,
+            log: [...(userData.log || []), newLogEntry]
+        });
+        showToast("Reward claimed. Well done!", "success");
+    }
+
+    function executeGroupRoll(groupNames) {
+        const ALL_LISTS = getCombinedListConfig();
+        let listsToRoll;
+
+        if (groupNames && groupNames.length > 0) {
+            listsToRoll = Object.keys(ALL_LISTS).filter(key => {
+                const listData = getListData(key);
+                return listData?.groups?.some(g => groupNames.includes(g));
+            });
+        } else {
+            // If no groups selected or "All" was intended
+            listsToRoll = Object.keys(ALL_LISTS);
+        }
+        
+        const activeListsToRoll = listsToRoll.filter(key => 
+            userData.listSettings?.[key]?.visible && isListActive(key)
+        );
+
+        let rolledCount = 0;
+        activeListsToRoll.forEach(key => {
+            const hasActiveTask = userData.active?.some(t => t.category === key);
+            const hasActiveCommitment = userData.commitments?.some(c => c.category === key);
+            if (!hasActiveTask && !hasActiveCommitment) {
+                assignTaskFromRoll(key, Math.floor(Math.random() * 20) + 1);
+                rolledCount++;
+            }
+        });
+
+        if (rolledCount > 0) {
+            showToast(`Rolled for ${rolledCount} new quests!`, 'success');
+        } else {
+            showToast(`All lists in this group already have a quest.`, 'info');
+        }
+    }
+
+    function calculateStreak() {
+        if (!userData?.log?.length) return 0;
+        
+        const completionDates = new Set(
+            userData.log.map(entry => new Date(entry.date).toDateString())
+        );
+
+        let streak = 0;
+        let checkDate = new Date();
+
+        if (!completionDates.has(checkDate.toDateString())) {
+            checkDate.setDate(checkDate.getDate() - 1);
+            if (!completionDates.has(checkDate.toDateString())) {
+                return 0;
+            }
+        }
+
+        while (completionDates.has(checkDate.toDateString())) {
+            streak++;
+            checkDate.setDate(checkDate.getDate() - 1);
+        }
+        
+        return streak;
+    }
+
+    function isListActive(listKey) {
+        if (userData?.preferences?.timeWindowOverride) return true;
+        const list = getListData(listKey);
+        if (!list?.window) return true;
+
+        const now = new Date();
+        const currentDay = now.getDay();
+        const currentTime = now.getHours().toString().padStart(2, '0') + ":" + now.getMinutes().toString().padStart(2, '0');
+
+        const autoSkip = userData.preferences?.autoSkipWeekends && (currentDay === 0 || currentDay === 6);
+        if (autoSkip) return false;
+
+        if (!list.window.days || !Array.isArray(list.window.days) || !list.window.days.includes(currentDay)) return false;
+
+        const { start, end } = list.window;
+        const s = start || "00:00";
+        const e = end   || "23:59";
+        if (s < e) return currentTime >= s && currentTime < e;
+        return currentTime >= s || currentTime < e;
+    }
+
+
+    // --- UI Utilities & Modals ---
+    function formatTime(minutes) { if (!minutes || minutes < 1) return '0m'; const h = Math.floor(minutes / 60); const m = minutes % 60; return `${h > 0 ? h + 'h ' : ''}${m}m`; }
+    function showToast(message, type = "success") { toastMessage.textContent = message; toast.className = `fixed bottom-24 right-4 text-white py-2 px-5 rounded-lg shadow-lg transition-all duration-300 ${type === 'error' ? 'bg-red-500' : 'bg-green-500'}`; toast.classList.remove('opacity-0', 'translate-y-4'); setTimeout(() => { toast.classList.add('opacity-0', 'translate-y-4'); }, 3000); }
+    function showModal(contentHtml) {
+        // Clone the modal content element to remove any previously attached event listeners from prior modal openings.
+        // This prevents bugs where events fire multiple times.
+        const oldModalContent = modalContent;
+        const newModalContent = oldModalContent.cloneNode(false);
+        oldModalContent.parentNode.replaceChild(newModalContent, oldModalContent);
+        modalContent = newModalContent; // Update the global reference to point to the new, clean element.
+        
+        modalContent.innerHTML = contentHtml; 
+        modal.classList.remove('hidden'); 
+    }
+    function hideModal() { modal.classList.add('hidden'); }
+    
+    function toggleGroupRollDropdown() {
+        const dropdown = document.getElementById('group-roll-dropdown');
+        if (dropdown.classList.contains('hidden')) {
+            renderGroupRollDropdown();
+            dropdown.classList.remove('hidden');
+        } else {
+            dropdown.classList.add('hidden');
+        }
+    }
+
+    function renderGroupRollDropdown() {
+        const dropdown = document.getElementById('group-roll-dropdown');
+        const groups = getAllGroups();
+        let itemsHtml = `<a href="#" class="block px-4 py-2 text-sm text-gray-200 hover:bg-gray-600 roll-group-item" data-group="all">Roll All</a>`;
+        groups.forEach(group => {
+            itemsHtml += `<a href="#" class="block px-4 py-2 text-sm text-gray-200 hover:bg-gray-600 roll-group-item" data-group="${group}">${group}</a>`;
+        });
+        dropdown.innerHTML = itemsHtml;
+    }
+
+    function showItemEditorModal(listKey) {
+        const listConfig = getCombinedListConfig()[listKey];
+        const listPath = getListPath(listKey);
+
+        const renderItems = () => {
+            const listData = getListData(listKey);
+            const features = listData.features || {};
+            let itemsHtml = '';
+            if(features.hasMultiRoll){
+                 Object.keys(listData.labels || {}).forEach(laneKey => {
+                    const laneName = listData.labels[laneKey];
+                    const laneItems = listData.sub?.[laneKey] || [];
+                    itemsHtml += `<h4 class="font-semibold text-gold text-sm mt-3 mb-1">${laneName}</h4>`;
+                    itemsHtml += laneItems.map(item => `
+                        <div class="flex items-center justify-between bg-gray-800 p-2 rounded text-sm">
+                            <span>${item.text}</span>
+                            <button type="button" data-item-id="${item.id}" data-lane-key="${laneKey}" class="remove-item-btn text-red-400 font-bold text-lg leading-none">&times;</button>
+                        </div>`).join('');
+                 });
+            } else {
+                const items = features.hasSubtasks || features.hasSessionLogging ? listData.items : listData.tasks;
+                itemsHtml = (items || []).map(item => `
+                    <div class="flex items-center justify-between bg-gray-800 p-2 rounded text-sm">
+                        <span>${item.text}</span>
+                        <button type="button" data-item-id="${item.id}" class="remove-item-btn text-red-400 font-bold text-lg leading-none">&times;</button>
+                    </div>
+                `).join('');
+            }
+             document.getElementById('item-editor-list').innerHTML = itemsHtml || '<p class="text-xs text-gray-500 text-center">No items in this list.</p>';
+        };
+
+        showModal(`
+            <h2 class="text-xl font-bold mb-4">Manage Items in ${listConfig.name}</h2>
+            <div id="item-editor-list" class="space-y-2 mb-4 max-h-60 overflow-y-auto no-scrollbar pr-2">
+                <!-- Items will be rendered here -->
+            </div>
+            <button id="modal-close-btn" class="btn-primary w-full py-2">Done</button>
+        `);
+        renderItems();
+
+        modalContent.addEventListener('click', e => {
+            const removeBtn = e.target.closest('.remove-item-btn');
+            if (removeBtn) {
+                const itemId = removeBtn.dataset.itemId;
+                const laneKey = removeBtn.dataset.laneKey;
+                const currentListData = getListData(listKey); // Fetch fresh data
+                const features = currentListData.features || {};
+                
+                let updatedItems;
+                let updatePath;
+
+                if (laneKey) {
+                    updatedItems = (currentListData.sub[laneKey] || []).filter(item => item.id !== itemId);
+                    updatePath = `${listPath}.sub.${laneKey}`;
+                } else {
+                    const items = features.hasSubtasks || features.hasSessionLogging ? currentListData.items : currentListData.tasks;
+                    updatedItems = items.filter(item => item.id !== itemId);
+                    updatePath = `${listPath}.${features.hasSubtasks || features.hasSessionLogging ? 'items' : 'tasks'}`;
+                }
+                
+                updateUserData({ [updatePath]: updatedItems });
+            }
+        });
+    }
+
+    function showAddItemModal(listKey) {
+        const listConfig = getCombinedListConfig()[listKey];
+        
+        let formHtml = `
+            <h2 class="text-xl font-bold mb-4">Add to ${listConfig.name}</h2>
+            <div id="add-item-feedback" class="text-center text-green-400 text-sm mb-2 h-4"></div>
+            <form id="add-item-form">
+                <div class="mb-4">
+                    <label for="item-text" class="block text-sm font-medium text-gray-300 mb-1">Text</label>
+                    <input type="text" id="item-text" class="w-full bg-gray-900 border border-gray-600 rounded-lg px-3 py-2 text-white focus:ring-gold focus:border-gold" required>
+                </div>
+        `;
+        
+        const listData = getListData(listKey);
+        const features = listData.features || {};
+        
+        if (features.hasMultiRoll) {
+            const lanes = Object.keys(listData?.labels || {});
+            if (lanes.length === 0) {
+                return showToast("This list has no categories. Add one in Settings first.", "error");
+            }
+            const laneOptions = lanes.map(key => `<option value="${key}">${listData.labels[key]}</option>`).join('');
+            formHtml += `<div class="mb-4"><label for="item-lane" class="block text-sm font-medium text-gray-300 mb-1">Category</label><select id="item-lane" class="w-full bg-gray-900 border border-gray-600 rounded-lg px-3 py-2 text-white focus:ring-gold focus:border-gold">${laneOptions}</select></div>`;
+        }
+        
+        if (features.hasSubtasks) {
+             formHtml += `
+                <div class="mb-4">
+                    <label class="block text-sm font-medium text-gray-300 mb-1">Subtasks</label>
+                    <div id="subtasks-list-container" class="space-y-1 mb-2 max-h-28 overflow-y-auto no-scrollbar"></div>
+                    <div class="flex space-x-2">
+                        <input type="text" id="new-subtask-text" placeholder="New subtask..." class="flex-grow bg-gray-800 border-gray-600 rounded-lg px-2 py-1 text-sm">
+                        <button type="button" id="add-subtask-btn" class="btn-secondary px-3 text-sm">Add</button>
+                    </div>
+                </div>`;
+        }
+        
+        if (!features.hasSubtasks && !features.hasSessionLogging) {
+             formHtml += `<div class="mb-4"><label for="item-difficulty" class="block text-sm font-medium text-gray-300 mb-1">Difficulty</label><select id="item-difficulty" class="w-full bg-gray-900 border border-gray-600 rounded-lg px-3 py-2 text-white focus:ring-gold focus:border-gold"><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option><option value="impossible">Impossible</option></select></div>`;
+             if (features.repeatableQuests) {
+                 formHtml += `<div class="mb-4"><label for="item-repeat" class="block text-sm font-medium text-gray-300 mb-1">Repeat Behavior</label><select id="item-repeat" class="w-full bg-gray-900 border border-gray-600 rounded-lg px-3 py-2 text-white focus:ring-gold focus:border-gold"><option value="once">One-Time Quest</option><option value="always">Always Repeat</option><option value="ask">Ask on Completion</option></select></div>`;
+             }
+        }
+
+        formHtml += `<div class="flex justify-end space-x-2 mt-6"><button type="button" id="modal-close-btn" class="btn-secondary px-4 py-2">Done</button><button type="submit" class="btn-primary px-4 py-2">Add</button></div></form>`;
+        showModal(formHtml);
+        
+        let tempSubtasks = [];
+
+        if (features.hasSubtasks) {
+            const subtaskInput = document.getElementById('new-subtask-text');
+            const addSubtaskBtn = document.getElementById('add-subtask-btn');
+            const subtasksContainer = document.getElementById('subtasks-list-container');
+
+            const renderTempSubtasks = () => {
+                if (!subtasksContainer) return;
+                subtasksContainer.innerHTML = '';
+                tempSubtasks.forEach((taskText, index) => {
+                    const div = document.createElement('div');
+                    div.className = 'flex justify-between items-center bg-gray-800 p-2 rounded text-sm';
+                    
+                    const textSpan = document.createElement('span');
+                    textSpan.textContent = taskText;
+                    div.appendChild(textSpan);
+
+                    const removeBtn = document.createElement('button');
+                    removeBtn.type = 'button';
+                    removeBtn.className = 'text-red-400 font-bold text-lg leading-none ml-2';
+                    removeBtn.innerHTML = '&times;';
+                    removeBtn.onclick = () => {
+                        tempSubtasks.splice(index, 1);
+                        renderTempSubtasks();
+                    };
+                    div.appendChild(removeBtn);
+                    subtasksContainer.appendChild(div);
+                });
+            };
+
+            const addSubtaskAction = () => {
+                const text = subtaskInput.value.trim();
+                if (text) {
+                    tempSubtasks.push(text);
+                    subtaskInput.value = '';
+                    renderTempSubtasks();
+                }
+                subtaskInput.focus();
+            };
+            
+            if (addSubtaskBtn) {
+                addSubtaskBtn.onclick = addSubtaskAction;
+            }
+            if (subtaskInput) {
+                subtaskInput.addEventListener('keydown', (e) => {
+                    if (e.key === 'Enter') {
+                        e.preventDefault();
+                        addSubtaskAction();
+                    }
+                });
+            }
+        }
+        
+        const addItemForm = document.getElementById('add-item-form');
+        const feedbackDiv = document.getElementById('add-item-feedback');
+
+        if (addItemForm) {
+            addItemForm.onsubmit = (e) => {
+                e.preventDefault();
+                const text = document.getElementById('item-text').value;
+                if (!text.trim()) return;
+
+                // Re-fetch fresh data on every submit
+                const currentListData = getListData(listKey);
+                const currentFeatures = currentListData.features || {};
+
+                let updatePath;
+                let currentItems;
+                let newItem;
+                const listPath = getListPath(listKey);
+                
+                if (currentFeatures.hasMultiRoll) {
+                    const lane = document.getElementById('item-lane').value;
+                    if (!currentListData.sub) currentListData.sub = {};
+                    if (!currentListData.sub[lane]) currentListData.sub[lane] = [];
+                    currentItems = currentListData.sub[lane];
+                    if (currentItems.length >= 20) {
+                        return showToast("Category is full! (Max 20 items)", "error");
+                    }
+                    newItem = { id: uuid(), text, subtasks: currentFeatures.hasSubtasks ? tempSubtasks.map(t => ({id: uuid(), text: t, done: false})) : [] };
+                    updatePath = `${listPath}.sub.${lane}`;
+                } else if (currentFeatures.hasSubtasks || currentFeatures.hasSessionLogging) {
+                    currentItems = currentListData.items || [];
+                    if (currentItems.length >= 20) {
+                        return showToast("List is full! (Max 20 items)", "error");
+                    }
+                    newItem = { id: uuid(), text, priority: 'medium', subtasks: currentFeatures.hasSubtasks ? tempSubtasks.map(t => ({id: uuid(), text: t, done: false})) : [] };
+                    updatePath = `${listPath}.items`;
+                } else { // standard
+                    currentItems = currentListData.tasks || [];
+                     if (currentItems.length >= 20) {
+                        return showToast("List is full! (Max 20 items)", "error");
+                    }
+                    const difficulty = document.getElementById('item-difficulty').value;
+                    const repeat = currentFeatures.repeatableQuests ? document.getElementById('item-repeat').value : 'once';
+                    newItem = { id: uuid(), text, difficulty, repeat };
+                    updatePath = `${listPath}.tasks`;
+                }
+                
+                updateUserData({ [updatePath]: [...currentItems, newItem] });
+                
+                addItemForm.reset();
+                tempSubtasks = [];
+                if(document.getElementById('subtasks-list-container')) {
+                    document.getElementById('subtasks-list-container').innerHTML = '';
+                }
+                feedbackDiv.textContent = `Added "${text}"!`;
+                setTimeout(() => feedbackDiv.textContent = '', 2000);
+            };
+        }
+    }
+    
+    function showRewardEditorModal(listKey) {
+        const listConfig = getCombinedListConfig()[listKey];
+        const listPath = getListPath(listKey);
+
+        function renderRewards(rewards) {
+            const rewardsList = document.getElementById('rewards-editor-list');
+            if (!rewardsList) return;
+            rewardsList.innerHTML = rewards.map(reward => `
+                <div class="flex items-center justify-between bg-gray-800 p-2 rounded text-sm">
+                    <span>${reward.text}</span>
+                    <button type="button" data-reward-id="${reward.id}" class="remove-reward-btn text-red-400 font-bold text-lg leading-none">&times;</button>
+                </div>
+            `).join('') || '<p class="text-xs text-gray-500 text-center">No rewards yet. Add one below.</p>';
+        }
+
+        showModal(`
+            <h2 class="text-xl font-bold mb-4">Manage Rewards for ${listConfig.name}</h2>
+            <div id="rewards-editor-list" class="space-y-2 mb-4 max-h-48 overflow-y-auto no-scrollbar pr-2">
+                <!-- Rewards will be rendered here -->
+            </div>
+            <div class="flex space-x-2 mb-6">
+                <input type="text" id="new-reward-text" placeholder="New reward text..." class="flex-grow bg-gray-900 border border-gray-600 rounded-lg px-3 py-2 text-white focus:ring-gold focus:border-gold">
+                <button type="button" id="add-reward-btn" class="btn-secondary px-4 py-2">Add</button>
+            </div>
+            <button id="modal-close-btn" class="btn-primary w-full py-2">Done</button>
+        `);
+
+        let currentRewards = [...(getListData(listKey)?.rewards || [])];
+        renderRewards(currentRewards);
+        
+        const newRewardInput = document.getElementById('new-reward-text');
+
+        modalContent.addEventListener('click', e => {
+            const addBtn = e.target.closest('#add-reward-btn');
+            const removeBtn = e.target.closest('.remove-reward-btn');
+
+            if (addBtn) {
+                const text = newRewardInput.value.trim();
+                if (text) {
+                    currentRewards.push({ id: uuid(), text });
+                    updateUserData({ [`${listPath}.rewards`]: currentRewards });
+                    newRewardInput.value = '';
+                    renderRewards(currentRewards);
+                }
+            }
+
+            if (removeBtn) {
+                const rewardId = removeBtn.dataset.rewardId;
+                currentRewards = currentRewards.filter(r => r.id !== rewardId);
+                updateUserData({ [`${listPath}.rewards`]: currentRewards });
+                renderRewards(currentRewards);
+            }
+        });
+
+        newRewardInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                document.getElementById('add-reward-btn').click();
+            }
+        });
+    }
+
+    function showParameterRollModal(task, listKey, laneKey, rollConfigs, onCompleteCallback = null) {
+        const rerollsEnabled = userData.preferences?.enableRerolls ?? true;
+
+        const bottomButtonsHtml = rerollsEnabled
+            ? ` <div class="flex space-x-2">
+                    <button id="modal-cancel-btn" class="btn-secondary w-full py-2">Reroll</button>
+                    <button id="modal-accept-quest" class="btn-primary w-full py-2 hidden">Accept Quest</button>
+                </div>`
+            : `<button id="modal-cancel-btn" class="btn-secondary w-full py-2 mt-2">Cancel</button>`;
+        
+        showModal(`
+            <h2 class="text-xl font-bold text-center mb-2">New Quest</h2>
+            <p id="new-quest-text" class="text-center text-gray-300 text-lg mb-4">${task.text}</p>
+            
+            <div id="param-roll-results" class="space-y-2 my-6 min-h-[50px]">
+                <!-- Results will be injected here -->
+            </div>
+    
+            <div id="param-roll-actions">
+                 <button id="roll-params-btn" class="btn-primary w-full py-3 mb-2"><i class="fas fa-dice-d20 mr-2"></i>Roll Parameters</button>
+            </div>
+            ${bottomButtonsHtml}
+        `);
+    
+        const rollParamsBtn = document.getElementById('roll-params-btn');
+        const acceptBtn = document.getElementById('modal-accept-quest'); // Might be null
+        const resultsContainer = document.getElementById('param-roll-results');
+        const questTextElem = document.getElementById('new-quest-text');
+    
+        const acceptQuestAction = () => {
+            const newTask = { ...task, text: questTextElem.textContent };
+            const otherTasks = userData.active?.filter(t => t.category !== listKey) || [];
+            updateUserData({ active: [...otherTasks, newTask] });
+            hideModal();
+            showToast(`New Quest Accepted!`);
+            if(onCompleteCallback) onCompleteCallback();
+        };
+
+        if(acceptBtn) {
+            acceptBtn.onclick = acceptQuestAction;
+        }
+
+        rollParamsBtn.onclick = () => {
+            const useSingleRoll = userData.preferences?.paramRollMode === 'single';
+            const singleRoll = useSingleRoll ? Math.floor(Math.random() * 20) + 1 : null;
+    
+            const paramResults = rollConfigs.map(rc => {
+                const value = rollParamValue(rc, singleRoll);
+                return { name: rc.name, value: value };
+            });
+    
+            const resultsHtml = paramResults.map(p => `<p class="text-lg text-center"><span class="font-bold text-gold">${p.name}:</span> ${p.value}</p>`).join('');
+            resultsContainer.innerHTML = resultsHtml;
+    
+            let fullTaskText = task.text;
+            paramResults.forEach(p => {
+                fullTaskText += ` (${p.name}: ${p.value})`;
+            });
+            questTextElem.textContent = fullTaskText;
+            
+            if (!rerollsEnabled) {
+                rollParamsBtn.disabled = true;
+                rollParamsBtn.innerHTML = `<i class="fas fa-spinner fa-spin mr-2"></i> Accepting...`;
+                setTimeout(() => {
+                    acceptQuestAction();
+                }, 1000); // 1s delay
+            } else {
+                rollParamsBtn.textContent = 'Reroll Parameters';
+                if(acceptBtn) acceptBtn.classList.remove('hidden');
+            }
+        };
+
+        modal.addEventListener('click', e => {
+            if (e.target.closest('#modal-cancel-btn')) {
+                 if(onCompleteCallback) onCompleteCallback();
+            }
+        });
+    }
+    
+    function showRepeatTaskModal(completedTask) {
+        showModal(`
+            <h2 class="text-xl font-bold text-center mb-2">Quest Complete!</h2>
+            <p class="text-center text-gray-300 mb-6">Add "${completedTask.text}" back to the list to roll again in the future?</p>
+            <div class="flex space-x-2">
+                <button id="modal-discard-btn" class="btn-secondary w-full py-2">Discard Forever</button>
+                <button id="modal-keep-btn" class="btn-primary w-full py-2">Keep on List</button>
+            </div>
+        `);
+
+        document.getElementById('modal-keep-btn').onclick = () => hideModal();
+
+        document.getElementById('modal-discard-btn').onclick = () => {
+            const listKey = completedTask.category;
+            const listData = getListData(listKey);
+            const listPath = getListPath(listKey);
+            
+            if (listData && listData.tasks) {
+                const updatedTasks = listData.tasks.filter(t => t.id !== completedTask.sourceId);
+                updateUserData({ [`${listPath}.tasks`]: updatedTasks });
+            }
+            hideModal();
+            showToast("Quest discarded.");
+        };
+    }
+    
+    function showRewardEarnedModal(listKey) {
+        const listConfig = getCombinedListConfig()[listKey];
+        if (!listConfig) return;
+
+        showModal(`
+            <div class="text-center">
+                <i class="fas fa-gift text-5xl text-gold mb-4"></i>
+                <h2 class="text-2xl font-bold text-white mb-2">Reward Unlocked!</h2>
+                <p class="text-gray-300 mb-6">You've earned enough points in the "${listConfig.name}" list to claim a reward.</p>
+                <div class="flex space-x-2">
+                    <button id="modal-roll-later-btn" class="btn-secondary w-full py-2">Roll Later</button>
+                    <button id="modal-roll-now-btn" class="btn-primary w-full py-2">Roll Now</button>
+                </div>
+            </div>
+        `);
+
+        document.getElementById('modal-roll-now-btn').onclick = () => {
+            handleRollReward(listKey);
+        };
+    }
+
+    function showListEditorModal(listKey = null) {
+        const isEditing = !!listKey;
+        const listData = isEditing ? { ...getListData(listKey) } : {};
+        const isCustom = isEditing ? !BASE_LIST_CONFIG[listKey] : true;
+        const listName = isEditing ? (getCombinedListConfig()[listKey]?.name || 'Unnamed List') : '';
+        
+        const features = listData.features || { advanced: false, hasMultiRoll: false, hasSupplementalRolls: false, hasSubtasks: false, hasSessionLogging: false, sessionsRequired: false, hasDeadline: false, repeatableQuests: false };
+
+        const title = isEditing ? `Edit ${listName}` : 'Create New List';
+        showModal(`
+            <form id="list-editor-form" class="max-h-[80vh] overflow-y-auto no-scrollbar pr-2">
+                <h2 class="text-xl font-bold mb-4">${title}</h2>
+                <div class="mb-3"><label for="list-name" class="block text-sm font-medium text-gray-300 mb-1">List Name</label><input type="text" id="list-name" value="${listName}" class="w-full bg-gray-900 border border-gray-600 rounded-lg px-3 py-2" required></div>
+                <div class="mb-3"><label for="reward-threshold" class="block text-sm font-medium text-gray-300 mb-1">Reward Threshold (Points)</label><input type="number" id="reward-threshold" value="${listData.rewardThreshold || 20}" class="w-full bg-gray-900 border border-gray-600 rounded-lg px-3 py-2"></div>
+                
+                <div class="mb-3">
+                    <label class="block text-sm font-medium text-gray-300 mb-1">Groups</label>
+                    <div id="groups-container" class="relative"></div>
+                </div>
+
+                <div class="mb-3">
+                     <label class="block text-sm font-medium text-gray-300 mb-1">Time Window</label>
+                     <div class="grid grid-cols-7 gap-1">${[ 'S', 'M', 'T', 'W', 'T', 'F', 'S'].map((day, i) => `<button type="button" data-day="${i}" class="day-toggle p-2 rounded ${listData.window?.days?.includes(i) ? 'bg-gold text-navy' : 'bg-gray-700'}">${day}</button>`).join('')}</div>
+                     <div class="grid grid-cols-2 gap-2 mt-2">
+                        <input type="time" id="time-start" value="${listData.window?.start || '00:00'}" class="bg-gray-900 border border-gray-600 rounded px-2 py-1 w-full">
+                        <input type="time" id="time-end" value="${listData.window?.end || '23:59'}" class="bg-gray-900 border border-gray-600 rounded px-2 py-1 w-full">
+                     </div>
+                </div>
+                
+                <div class="flex justify-between items-center card p-3 mb-3"><span class="font-semibold text-gray-200">Advanced Features</span><input type="checkbox" id="toggle-advanced" class="form-checkbox" ${features.advanced ? 'checked' : ''}></div>
+                
+                <div id="advanced-features-container" class="${features.advanced ? '' : 'hidden'} space-y-3">
+                    <div class="flex justify-between items-center"><label for="toggle-multi-roll">Multi-Roll (Categories)</label><input type="checkbox" id="toggle-multi-roll" ${features.hasMultiRoll ? 'checked' : ''} class="feature-toggle form-checkbox"></div>
+                    <div class="flex justify-between items-center"><label for="toggle-supplemental-rolls">Supplemental Rolls</label><input type="checkbox" id="toggle-supplemental-rolls" ${features.hasSupplementalRolls ? 'checked' : ''} class="feature-toggle form-checkbox"></div>
+                    <div class="flex justify-between items-center"><label for="toggle-subtasks">Enable Subtasks</label><input type="checkbox" id="toggle-subtasks" ${features.hasSubtasks ? 'checked' : ''} class="feature-toggle form-checkbox"></div>
+                    <div class="flex justify-between items-center"><label for="toggle-session-logging">Enable Session Logging</label><input type="checkbox" id="toggle-session-logging" ${features.hasSessionLogging ? 'checked' : ''} class="feature-toggle form-checkbox"></div>
+                    <div class="flex justify-between items-center" id="repeatable-quests-toggle-container"><label for="toggle-repeatable-quests">List has repeatable quests</label><input type="checkbox" id="toggle-repeatable-quests" ${features.repeatableQuests ? 'checked' : ''} class="feature-toggle form-checkbox"></div>
+
+                    <div id="config-multi-roll" class="hidden card p-3"></div>
+                    <div id="config-supplemental-rolls" class="hidden card p-3"></div>
+                    <div id="config-session-logging" class="hidden card p-3 space-y-2"></div>
+                    <div id="config-deadline" class="hidden card p-3 space-y-2"></div>
+                </div>
+
+                <div class="flex justify-end space-x-2 mt-6">
+                    ${isEditing && isCustom ? `<button type="button" id="delete-list-btn" class="btn-secondary px-4 py-2 mr-auto bg-red-800/50 text-red-300 border-red-700 hover:bg-red-800">Delete</button>` : ''}
+                    <button type="button" id="modal-cancel-btn" class="btn-secondary px-4 py-2">Cancel</button><button type="submit" class="btn-primary px-4 py-2">Save</button>
+                </div>
+            </form>
+        `);
+
+        const form = document.getElementById('list-editor-form');
+        const advancedContainer = document.getElementById('advanced-features-container');
+        const multiRollContainer = document.getElementById('config-multi-roll');
+        const supplementalRollsContainer = document.getElementById('config-supplemental-rolls');
+        const sessionLoggingContainer = document.getElementById('config-session-logging');
+        const deadlineContainer = document.getElementById('config-deadline');
+        const groupsContainer = document.getElementById('groups-container');
+        const repeatableQuestsContainer = document.getElementById('repeatable-quests-toggle-container');
+
+
+        const toggles = {
+            advanced: document.getElementById('toggle-advanced'),
+            multiRoll: document.getElementById('toggle-multi-roll'),
+            supplementalRolls: document.getElementById('toggle-supplemental-rolls'),
+            subtasks: document.getElementById('toggle-subtasks'),
+            sessionLogging: document.getElementById('toggle-session-logging'),
+            repeatableQuests: document.getElementById('toggle-repeatable-quests')
+        };
+        
+        let tempLanes = { ...(listData.labels || {}) };
+        let tempRollConfigs = JSON.parse(JSON.stringify(listData.rollConfigs || {}));
+        let tempSessionTargetRange = { ...(listData.sessionTargetRange || {min: 1, max: 5}) };
+        let tempDeadlineRange = { ...(listData.deadlineRange || {min: 3, max: 14}) };
+        let tempGroups = [...(listData.groups || [])];
+        let tempWindowDays = [...(listData.window?.days || [])];
+
+        function renderGroupsConfig() {
+            const allGroups = [...new Set([...getAllGroups(), ...tempGroups])];
+
+            const selectedPillsHtml = tempGroups.map(group => `
+                <span class="inline-flex items-center bg-gray-700 text-gray-200 text-xs font-medium mr-2 px-2.5 py-0.5 rounded-full">
+                    ${group}
+                    <button type="button" data-group-name="${group}" class="remove-group-btn ml-1.5 text-gray-400 hover:text-white">&times;</button>
+                </span>
+            `).join('');
+
+            const dropdownItemsHtml = allGroups.map(group => `
+                <li>
+                    <label class="flex items-center p-2 rounded hover:bg-gray-700">
+                        <input type="checkbox" data-group-name="${group}" class="group-checkbox form-checkbox" ${tempGroups.includes(group) ? 'checked' : ''}>
+                        <span class="ml-2 text-sm text-gray-300">${group}</span>
+                    </label>
+                </li>
+            `).join('');
+
+            groupsContainer.innerHTML = `
+                <div id="selected-groups" class="p-2 border border-gray-600 rounded-lg min-h-[40px] flex flex-wrap items-center gap-1 cursor-pointer bg-gray-900">
+                    ${selectedPillsHtml || '<span class="text-xs text-gray-500 pl-2">Select groups...</span>'}
+                </div>
+                <div id="groups-dropdown" class="absolute z-10 mt-1 w-full bg-gray-800 border border-gray-600 rounded-lg shadow-lg hidden">
+                    <ul class="max-h-40 overflow-y-auto text-sm text-gray-200 p-1">
+                        ${dropdownItemsHtml}
+                    </ul>
+                    <div class="p-2 border-t border-gray-600">
+                        <div class="flex space-x-2">
+                            <input type="text" id="new-group-name" placeholder="New group..." class="flex-grow bg-gray-700 border-gray-600 rounded-lg px-2 py-1 text-sm">
+                            <button type="button" id="add-group-btn" class="btn-secondary px-3 text-sm">Add</button>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        function renderMultiRollConfig() {
+            const lanesHtml = Object.keys(tempLanes).map(key => `
+                <div class="flex items-center justify-between bg-gray-800 p-2 rounded">
+                    <span>${tempLanes[key]}</span>
+                    <button type="button" data-lane-key="${key}" class="remove-lane-btn text-red-400 font-bold text-lg leading-none">&times;</button>
+                </div>`).join('');
+            multiRollContainer.innerHTML = `
+                <h3 class="font-semibold text-gray-300 mb-2">Categories</h3>
+                <div id="lanes-list" class="space-y-1 mb-2">${lanesHtml || '<p class="text-xs text-gray-500 text-center">No categories yet.</p>'}</div>
+                <div class="flex space-x-2"><input type="text" id="new-lane-name" placeholder="New category name..." class="flex-grow bg-gray-800 border-gray-600 rounded-lg px-2 py-1 text-sm"><button type="button" id="add-lane-btn" class="btn-secondary px-3 text-sm">Add</button></div>`;
+            
+            // Add keydown listener to the new category input to handle the 'Enter' key
+            const newLaneInput = multiRollContainer.querySelector('#new-lane-name');
+            const addLaneBtn = multiRollContainer.querySelector('#add-lane-btn');
+
+            if (newLaneInput && addLaneBtn) {
+                newLaneInput.addEventListener('keydown', e => {
+                    if (e.key === 'Enter') {
+                        e.preventDefault(); // Prevent the form from submitting
+                        addLaneBtn.click(); // Trigger the add button's click event
+                    }
+                });
+            }
+        }
+        
+        function renderSupplementalRollsConfig() {
+            let content = '';
+            if (toggles.multiRoll.checked) {
+                content = Object.keys(tempLanes).map(laneKey => `
+                    <div class="mb-3">
+                        <h4 class="font-semibold text-gold text-sm mb-1">${tempLanes[laneKey]} Rolls</h4>
+                        <div class="space-y-1" data-lane-key="${laneKey}">${renderRollConfigInputs(laneKey)}</div>
+                        <button type="button" data-lane-key="${laneKey}" class="add-roll-config-btn text-xs btn-secondary py-1 px-2 mt-1">Add Roll</button>
+                    </div>`).join('');
+            } else {
+                content = `<div class="space-y-1" data-lane-key="default">${renderRollConfigInputs('default')}</div>
+                           <button type="button" data-lane-key="default" class="add-roll-config-btn text-xs btn-secondary py-1 px-2 mt-1">Add Roll</button>`;
+            }
+             supplementalRollsContainer.innerHTML = `<h3 class="font-semibold text-gray-300 mb-2">Roll Configurations</h3>${content}`;
+
+            // Add event listeners to the newly rendered inputs to keep the temp data in sync
+            supplementalRollsContainer.querySelectorAll('[data-roll-id]').forEach(rcDiv => {
+                const rollId = rcDiv.dataset.rollId;
+                const laneKey = rcDiv.closest('[data-lane-key]').dataset.laneKey;
+
+                const nameInput = rcDiv.querySelector('.roll-name');
+                const minInput = rcDiv.querySelector('.roll-min');
+                const maxInput = rcDiv.querySelector('.roll-max');
+
+                const updateTempData = (key, value) => {
+                    const rollConfig = tempRollConfigs[laneKey]?.find(rc => rc.id === rollId);
+                    if (rollConfig) {
+                        rollConfig[key] = value;
+                    }
+                };
+
+                nameInput.addEventListener('input', e => updateTempData('name', e.target.value));
+                minInput.addEventListener('input', e => updateTempData('min', Number(e.target.value)));
+                maxInput.addEventListener('input', e => updateTempData('max', Number(e.target.value)));
+
+                // Prevent 'Enter' in the name field from submitting the whole form
+                nameInput.addEventListener('keydown', e => {
+                    if (e.key === 'Enter') {
+                        e.preventDefault();
+                    }
+                });
+            });
+        }
+
+        function renderSessionLoggingConfig() {
+            sessionLoggingContainer.innerHTML = `
+                <div class="flex justify-between items-center">
+                    <label for="toggle-sessions-required">Require Sessions for Completion</label>
+                    <input type="checkbox" id="toggle-sessions-required" class="form-checkbox" ${features.sessionsRequired ? 'checked' : ''}>
+                </div>
+                <div id="session-range-container" class="${features.sessionsRequired ? '' : 'hidden'}">
+                    <h3 class="font-semibold text-gray-300 mb-2 mt-2">Session Target Range</h3>
+                    <div class="grid grid-cols-2 gap-2">
+                        <input type="number" id="session-min" value="${tempSessionTargetRange.min}" placeholder="Min" class="bg-gray-800 p-1 rounded w-full">
+                        <input type="number" id="session-max" value="${tempSessionTargetRange.max}" placeholder="Max" class="bg-gray-800 p-1 rounded w-full">
+                    </div>
+                </div>
+            `;
+            document.getElementById('toggle-sessions-required').addEventListener('change', (e) => {
+                document.getElementById('session-range-container').classList.toggle('hidden', !e.target.checked);
+            });
+        }
+        
+        function renderDeadlineConfig() {
+            deadlineContainer.innerHTML = `
+                <div class="flex justify-between items-center">
+                    <label for="toggle-deadline">Set Deadline</label>
+                    <input type="checkbox" id="toggle-deadline" class="form-checkbox" ${features.hasDeadline ? 'checked' : ''}>
+                </div>
+                <div id="deadline-range-container" class="${features.hasDeadline ? '' : 'hidden'}">
+                    <h3 class="font-semibold text-gray-300 mb-2 mt-2">Deadline Range (Days)</h3>
+                    <div class="grid grid-cols-2 gap-2">
+                        <input type="number" id="deadline-min" value="${tempDeadlineRange.min}" placeholder="Min" class="bg-gray-800 p-1 rounded w-full">
+                        <input type="number" id="deadline-max" value="${tempDeadlineRange.max}" placeholder="Max" class="bg-gray-800 p-1 rounded w-full">
+                    </div>
+                </div>
+            `;
+            document.getElementById('toggle-deadline').addEventListener('change', (e) => {
+                document.getElementById('deadline-range-container').classList.toggle('hidden', !e.target.checked);
+            });
+        }
+
+        function renderRollConfigInputs(laneKey) {
+            return (tempRollConfigs[laneKey] || []).map(rc => `
+                 <div class="grid grid-cols-12 gap-1 items-center" data-roll-id="${rc.id}">
+                    <input type="text" value="${rc.name}" placeholder="Name" class="roll-name col-span-5 bg-gray-800 text-xs p-1 rounded">
+                    <input type="number" value="${rc.min}" placeholder="Min" class="roll-min col-span-2 bg-gray-800 text-xs p-1 rounded">
+                    <input type="number" value="${rc.max}" placeholder="Max" class="roll-max col-span-2 bg-gray-800 text-xs p-1 rounded">
+                    <div class="col-span-3 text-right"><button type="button" class="remove-roll-config-btn text-red-400 font-bold">&times;</button></div>
+                 </div>`).join('');
+        }
+
+        function updateUI() {
+            const isCommitment = toggles.subtasks.checked || toggles.sessionLogging.checked;
+            advancedContainer.classList.toggle('hidden', !toggles.advanced.checked);
+            multiRollContainer.classList.toggle('hidden', !toggles.multiRoll.checked);
+            supplementalRollsContainer.classList.toggle('hidden', !toggles.supplementalRolls.checked);
+            sessionLoggingContainer.classList.toggle('hidden', !toggles.sessionLogging.checked);
+            deadlineContainer.classList.toggle('hidden', !isCommitment);
+            repeatableQuestsContainer.classList.toggle('hidden', isCommitment);
+            
+            if (toggles.multiRoll.checked) renderMultiRollConfig();
+            if (toggles.supplementalRolls.checked) renderSupplementalRollsConfig();
+            if (toggles.sessionLogging.checked) renderSessionLoggingConfig();
+            if(isCommitment) renderDeadlineConfig();
+        }
+
+        Object.values(toggles).forEach(toggle => toggle.addEventListener('change', updateUI));
+        
+        modalContent.addEventListener('click', e => {
+            if (e.target.closest('.day-toggle')) {
+                const day = parseInt(e.target.closest('.day-toggle').dataset.day);
+                if (tempWindowDays.includes(day)) {
+                    tempWindowDays = tempWindowDays.filter(d => d !== day);
+                } else {
+                    tempWindowDays.push(day);
+                }
+                document.querySelectorAll('.day-toggle').forEach(btn => {
+                    const btnDay = parseInt(btn.dataset.day);
+                    btn.classList.toggle('bg-gold', tempWindowDays.includes(btnDay));
+                    btn.classList.toggle('text-navy', tempWindowDays.includes(btnDay));
+                    btn.classList.toggle('bg-gray-700', !tempWindowDays.includes(btnDay));
+                });
+            }
+
+            if (e.target.closest('#add-lane-btn')) {
+                const input = document.getElementById('new-lane-name');
+                const name = input.value.trim();
+                if (name) {
+                    const key = name.toLowerCase().replace(/[^a-z0-9]/gi, '');
+                    if(!tempLanes[key]) {
+                        tempLanes[key] = name;
+                        input.value = '';
+                        renderMultiRollConfig();
+                        if(toggles.supplementalRolls.checked) renderSupplementalRollsConfig();
+                    }
+                }
+            }
+            if (e.target.closest('.remove-lane-btn')) {
+                const key = e.target.closest('.remove-lane-btn').dataset.laneKey;
+                delete tempLanes[key];
+                delete tempRollConfigs[key];
+                renderMultiRollConfig();
+                if(toggles.supplementalRolls.checked) renderSupplementalRollsConfig();
+            }
+            if (e.target.closest('.add-roll-config-btn')) {
+                 const key = e.target.closest('.add-roll-config-btn').dataset.laneKey;
+                 if(!tempRollConfigs[key]) tempRollConfigs[key] = [];
+                 tempRollConfigs[key].push({id: uuid(), name: '', min: 1, max: 20});
+                 renderSupplementalRollsConfig();
+            }
+            if (e.target.closest('.remove-roll-config-btn')) {
+                 const rollDiv = e.target.closest('[data-roll-id]');
+                 const laneDiv = e.target.closest('[data-lane-key]');
+                 const rollId = rollDiv.dataset.rollId;
+                 const laneKey = laneDiv.dataset.laneKey;
+                 tempRollConfigs[laneKey] = tempRollConfigs[laneKey].filter(rc => rc.id !== rollId);
+                 renderSupplementalRollsConfig();
+            }
+        });
+        
+        groupsContainer.addEventListener('click', e => {
+            const dropdown = document.getElementById('groups-dropdown');
+            if (e.target.closest('#selected-groups')) {
+                dropdown.classList.toggle('hidden');
+            }
+            if (e.target.closest('.remove-group-btn')) {
+                const groupName = e.target.closest('.remove-group-btn').dataset.groupName;
+                tempGroups = tempGroups.filter(g => g !== groupName);
+                renderGroupsConfig();
+                document.getElementById('groups-dropdown').classList.remove('hidden');
+            }
+            if (e.target.closest('#add-group-btn')) {
+                const input = document.getElementById('new-group-name');
+                const newGroup = input.value.trim();
+                if (newGroup && !tempGroups.includes(newGroup)) {
+                    tempGroups.push(newGroup);
+                    renderGroupsConfig();
+                    input.value = '';
+                }
+                document.getElementById('groups-dropdown').classList.remove('hidden');
+            }
+        });
+
+        groupsContainer.addEventListener('change', e => {
+            if (e.target.classList.contains('group-checkbox')) {
+                const groupName = e.target.dataset.groupName;
+                if (e.target.checked) {
+                    if (!tempGroups.includes(groupName)) tempGroups.push(groupName);
+                } else {
+                    tempGroups = tempGroups.filter(g => g !== groupName);
+                }
+                renderGroupsConfig();
+                document.getElementById('groups-dropdown').classList.remove('hidden');
+            }
+        });
+
+
+        form.addEventListener('submit', e => {
+            e.preventDefault();
+            const keyToSave = isEditing ? listKey : `custom_${uuid()}`;
+            const path = getListPath(keyToSave);
+            
+            const isCommitment = toggles.subtasks.checked || toggles.sessionLogging.checked;
+            const finalFeatures = {
+                advanced: toggles.advanced.checked,
+                hasMultiRoll: toggles.multiRoll.checked,
+                hasSupplementalRolls: toggles.supplementalRolls.checked,
+                hasSubtasks: toggles.subtasks.checked,
+                hasSessionLogging: toggles.sessionLogging.checked,
+                sessionsRequired: toggles.sessionLogging.checked && document.getElementById('toggle-sessions-required').checked,
+                hasDeadline: isCommitment && document.getElementById('toggle-deadline')?.checked,
+                repeatableQuests: !isCommitment && toggles.repeatableQuests.checked
+            };
+
+            const updatedRollConfigs = {};
+            if(finalFeatures.hasSupplementalRolls) {
+                supplementalRollsContainer.querySelectorAll('div[data-lane-key]').forEach(container => {
+                    const laneKey = container.dataset.laneKey;
+                    updatedRollConfigs[laneKey] = [];
+                    container.querySelectorAll('[data-roll-id]').forEach(rcDiv => {
+                        updatedRollConfigs[laneKey].push({
+                            id: rcDiv.dataset.rollId,
+                            name: rcDiv.querySelector('.roll-name').value,
+                            min: Number(rcDiv.querySelector('.roll-min').value),
+                            max: Number(rcDiv.querySelector('.roll-max').value)
+                        });
+                    });
+                });
+            }
+
+            const updates = {
+                [`${path}.name`]: document.getElementById('list-name').value,
+                [`${path}.rewardThreshold`]: Number(document.getElementById('reward-threshold').value),
+                [`${path}.groups`]: tempGroups,
+                [`${path}.features`]: finalFeatures,
+                [`${path}.window`]: {
+                    days: tempWindowDays,
+                    start: document.getElementById('time-start').value,
+                    end: document.getElementById('time-end').value,
+                },
+                [`${path}.labels`]: finalFeatures.hasMultiRoll ? tempLanes : deleteField(),
+                [`${path}.rollConfigs`]: finalFeatures.hasSupplementalRolls ? updatedRollConfigs : deleteField(),
+                [`${path}.sessionTargetRange`]: finalFeatures.sessionsRequired 
+                    ? { min: Number(document.getElementById('session-min').value), max: Number(document.getElementById('session-max').value) }
+                    : deleteField(),
+                [`${path}.deadlineRange`]: finalFeatures.hasDeadline
+                    ? { min: Number(document.getElementById('deadline-min').value), max: Number(document.getElementById('deadline-max').value) }
+                    : deleteField(),
+            };
+
+            if (!isEditing) {
+                updates[`listSettings.${keyToSave}.visible`] = true;
+                if(finalFeatures.hasMultiRoll) updates[`${path}.sub`] = {};
+                if(finalFeatures.hasSubtasks || finalFeatures.hasSessionLogging) updates[`${path}.items`] = [];
+                if(!isCommitment) updates[`${path}.tasks`] = [];
+            }
+
+            updateUserData(updates);
+            hideModal();
+        });
+
+        const deleteBtn = document.getElementById('delete-list-btn');
+        if (deleteBtn) {
+            deleteBtn.onclick = () => {
+                 showModal(`
+                    <h2 class="text-xl font-bold text-center mb-2">Delete List?</h2>
+                    <p class="text-center text-gray-300 mb-6">Are you sure you want to permanently delete "${listName}"? This cannot be undone.</p>
+                    <div class="flex space-x-2">
+                        <button id="modal-cancel-btn" class="btn-secondary w-full py-2">Cancel</button>
+                        <button id="modal-confirm-delete-btn" class="btn-primary w-full py-2 bg-red-600 hover:bg-red-700">Confirm Delete</button>
+                    </div>
+                `);
+                document.getElementById('modal-confirm-delete-btn').onclick = () => {
+                    const path = getListPath(listKey);
+                    const updates = {
+                        [path]: deleteField(),
+                        [`listSettings.${listKey}`]: deleteField()
+                    };
+                    updateUserData(updates);
+                    hideModal();
+                    showToast(`List deleted.`, 'info');
+                    currentActiveListTab = 'personal';
+                };
+            };
+        }
+
+        updateUI(); // Initial render
+        renderGroupsConfig();
+    }
+    
+    // *** NEW/FIXED FUNCTION: Show modal for logging a session ***
+    function showLogSessionModal(commitmentId) {
+        const commitment = userData.commitments.find(c => c.id === commitmentId);
+        if (!commitment) {
+            return showToast("Could not find the specified commitment.", "error");
+        }
+
+        const uncompletedSubtasks = (commitment.subtasks || []).filter(st => !st.done);
+        const subtasksHtml = commitment.features?.hasSubtasks ? `
+            <h3 class="text-md font-semibold text-gray-300 mb-2">Complete Subtasks</h3>
+            <div class="space-y-2 max-h-40 overflow-y-auto no-scrollbar pr-2 mb-4">
+                ${uncompletedSubtasks.length > 0 ? uncompletedSubtasks.map(st => `
+                    <div class="flex items-center">
+                        <input type="checkbox" id="log-st-${st.id}" data-subtask-id="${st.id}" class="log-session-subtask-checkbox form-checkbox">
+                        <label for="log-st-${st.id}" class="ml-2 text-gray-300">${st.text}</label>
+                    </div>
+                `).join('') : '<p class="text-sm text-gray-500">No subtasks to complete.</p>'}
+            </div>
+        ` : '';
+
+        showModal(`
+            <h2 class="text-xl font-bold mb-4">Log Session for ${commitment.name}</h2>
+            <form id="log-session-form">
+                <div class="mb-4">
+                    <label for="session-time" class="block text-sm font-medium text-gray-300 mb-1">Time Spent (minutes)</label>
+                    <input type="number" id="session-time" class="w-full bg-gray-900 border border-gray-600 rounded-lg px-3 py-2" required min="1">
+                </div>
+                <div class="mb-4">
+                    <label for="session-summary" class="block text-sm font-medium text-gray-300 mb-1">Summary / Notes</label>
+                    <textarea id="session-summary" rows="3" class="w-full bg-gray-900 border border-gray-600 rounded-lg px-3 py-2"></textarea>
+                </div>
+                ${subtasksHtml}
+                <div class="flex space-x-2 mt-6">
+                    <button type="button" id="modal-cancel-btn" class="btn-secondary w-full py-2">Cancel</button>
+                    <button type="submit" class="btn-primary w-full py-2">Save Log</button>
+                </div>
+            </form>
+        `);
+
+        document.getElementById('log-session-form').onsubmit = (e) => {
+            e.preventDefault();
+            const timeSpent = parseInt(document.getElementById('session-time').value);
+            const summary = document.getElementById('session-summary').value.trim();
+            if (isNaN(timeSpent) || timeSpent <= 0) {
+                return showToast("Please enter a valid time.", "error");
+            }
+
+            const completedSubtaskIds = Array.from(document.querySelectorAll('.log-session-subtask-checkbox:checked'))
+                .map(cb => cb.dataset.subtaskId);
+
+            const updatedCommitments = userData.commitments.map(c => {
+                if (c.id === commitmentId) {
+                    const newSessions = [...(c.sessions || []), { date: Date.now(), time: timeSpent, summary }];
+                    const updatedSubtasks = c.subtasks ? c.subtasks.map(st =>
+                        completedSubtaskIds.includes(st.id) ? { ...st, done: true } : st
+                    ) : [];
+                    return {
+                        ...c,
+                        sessions: newSessions,
+                        sessionsLogged: (c.sessionsLogged || 0) + 1,
+                        subtasks: updatedSubtasks
+                    };
+                }
+                return c;
+            });
+
+            const points = Math.floor(timeSpent / (ECONOMY.sessionMinutesPerPoint || 15));
+            const newLogEntry = {
+                date: Date.now(),
+                type: 'session',
+                category: commitment.category,
+                text: `Logged ${timeSpent}m on ${commitment.name}`,
+                summary: summary,
+                points: points,
+                timeSpent: timeSpent
+            };
+
+            let newXp = (userData.gamification?.xp || 0) + points;
+
+            updateUserData({
+                commitments: updatedCommitments,
+                log: [...(userData.log || []), newLogEntry],
+                'gamification.xp': newXp
+            });
+
+            hideModal();
+            showToast(`Session logged! +${points} XP`, "success");
+        };
+    }
+
+    // *** NEW FUNCTION: Show modal to view past logs ***
+    function showViewLogsModal(commitmentId) {
+        const commitment = userData.commitments.find(c => c.id === commitmentId);
+        if (!commitment || !commitment.sessions || commitment.sessions.length === 0) {
+            return showToast("No sessions logged for this commitment yet.", "info");
+        }
+
+        const logsHtml = [...commitment.sessions].reverse().map(session => `
+            <div class="border-b border-gray-700 pb-2 mb-2">
+                <p class="font-semibold text-gray-300">${formatTime(session.time)} on ${new Date(session.date).toLocaleDateString()}</p>
+                <p class="text-sm text-gray-400">${session.summary || 'No summary.'}</p>
+            </div>
+        `).join('');
+
+        showModal(`
+            <h2 class="text-xl font-bold mb-4">Session Logs for ${commitment.name}</h2>
+            <div class="max-h-80 overflow-y-auto no-scrollbar pr-2">
+                ${logsHtml}
+            </div>
+            <button id="modal-close-btn" class="btn-primary w-full py-2 mt-4">Close</button>
+        `);
+    }
+
+    init();
+</script>
+</body>
+</html>
+
